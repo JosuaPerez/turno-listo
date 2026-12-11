@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { localRepository } from '../local-db.mjs';
 import { predict, range, serviceMinutes, record } from '../estimates.mjs';
 import { validHours, reception, summarize } from '../stats.mjs';
-import { makePassword, verifyPassword, digest } from '../auth.mjs';
+import { makePassword, verifyPassword, digest, secretMatches } from '../auth.mjs';
 
 test('calcula en paralelo, limita la espera a su fila y aprende tras tres cortes', () => {
   const now = Date.now(),
@@ -1315,4 +1315,107 @@ test('cada lado solo usa sus acciones; salir de la fila y marcar avisos enviados
     (await req('/api/b/acciones/estado', { token: ana.data.token })).data.own.status,
     'called',
   );
+});
+
+test('las claves se comparan completas, sin aceptar prefijos ni tipos raros', async () => {
+  assert.equal(await secretMatches('clave-correcta', 'clave-correcta'), true);
+  for (const wrong of [
+    'clave-correct',
+    'clave-correctaX',
+    '',
+    null,
+    undefined,
+    123,
+    ['clave-correcta'],
+  ])
+    assert.equal(await secretMatches(wrong, 'clave-correcta'), false, String(wrong));
+  assert.equal(await secretMatches('', ''), false);
+  assert.equal(await secretMatches('algo', undefined), false);
+});
+
+test('la clave de operador protege mantenimiento y recuperación, con límite por IP', async () => {
+  const repo = localRepository(mkdtempSync(tmpdir() + '/turno-test-'));
+  const env = { TURNO_RATE_SALT: 'salt-operador', TURNO_MAINTENANCE_KEY: 'k'.repeat(40) };
+  /** @param {string} path @param {{ key?: string, ip?: string, method?: string, body?: object }} [options] */
+  const call = async (path, { key, ip = '192.0.2.70', method = 'POST', body } = {}) => {
+    /** @type {Record<string, string>} */
+    const headers = {};
+    if (key !== undefined) headers.Authorization = 'Bearer ' + key;
+    const result = await route(
+      new Request('https://example.test' + path, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+      repo,
+      env,
+      ip,
+    );
+    return result.status;
+  };
+  assert.equal(await call('/api/v1/maintenance'), 404);
+  assert.equal(await call('/api/v1/maintenance', { key: 'k'.repeat(39) }), 404);
+  assert.equal(await call('/api/v1/maintenance', { key: 'k'.repeat(40) + 'x' }), 404);
+  assert.equal(
+    await call('/api/v1/maintenance', { key: env.TURNO_MAINTENANCE_KEY, method: 'GET' }),
+    404,
+  );
+  assert.equal(await call('/api/v1/maintenance', { key: env.TURNO_MAINTENANCE_KEY }), 200);
+  assert.equal(
+    await call('/api/v1/admin/reset', { key: 'mala', body: { email: 'nadie@example.test' } }),
+    404,
+  );
+  assert.equal(
+    await call('/api/v1/admin/reset', {
+      key: env.TURNO_MAINTENANCE_KEY,
+      body: { email: 'nadie@example.test' },
+    }),
+    404,
+  );
+  // Seis intentos ya usados desde esta IP; el límite es 30 cada 15 minutos.
+  for (let i = 0; i < 24; i++) await call('/api/v1/maintenance', { key: 'adivinanza-' + i });
+  assert.equal(await call('/api/v1/maintenance', { key: env.TURNO_MAINTENANCE_KEY }), 429);
+  assert.equal(
+    await call('/api/v1/maintenance', { key: env.TURNO_MAINTENANCE_KEY, ip: '192.0.2.71' }),
+    200,
+  );
+  // Sin clave configurada, la ruta no existe aunque se envíe un Bearer vacío.
+  const sinClave = await route(
+    new Request('https://example.test/api/v1/maintenance', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' },
+    }),
+    repo,
+    { TURNO_RATE_SALT: 'otro' },
+    '192.0.2.72',
+  );
+  assert.equal(sinClave.status, 404);
+});
+
+test('el código de invitación debe coincidir completo', async () => {
+  const repo = localRepository(mkdtempSync(tmpdir() + '/turno-test-'));
+  const env = { TURNO_RATE_SALT: 'salt-invitacion', TURNO_INVITE: 'invitacion-secreta' };
+  /** @param {unknown} invite @param {string} ip */
+  const register = async (invite, ip) => {
+    const result = await route(
+      new Request('https://example.test/api/v1/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: 'invitado@example.test',
+          password: 'una clave larga y de prueba',
+          slug: 'invitado',
+          name: 'Invitado',
+          invite,
+        }),
+      }),
+      repo,
+      env,
+      ip,
+    );
+    return result.status;
+  };
+  assert.equal(await register('invitacion-secret', '192.0.2.80'), 403);
+  assert.equal(await register(['invitacion-secreta'], '192.0.2.81'), 403);
+  assert.equal(await register(undefined, '192.0.2.82'), 403);
+  assert.equal(await register('invitacion-secreta', '192.0.2.83'), 200);
 });

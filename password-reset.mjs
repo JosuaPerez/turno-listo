@@ -1,4 +1,11 @@
-import { allowed, digest, emailPattern, makePassword, parseBody } from './auth.mjs';
+import {
+  allowed,
+  digest,
+  emailPattern,
+  makePassword,
+  operatorAuthorized,
+  parseBody,
+} from './auth.mjs';
 import { clean, fail, json, ticket } from './http.mjs';
 export async function issueReset(repo, email, origin, now = Date.now()) {
   const account = await repo.account(email);
@@ -13,11 +20,7 @@ export async function issueReset(repo, email, origin, now = Date.now()) {
 export async function resetRoute(request, repo, env, ip, operator) {
   if (request.method !== 'POST') return fail('Método inválido.', 405);
   if (operator) {
-    if (
-      !env.TURNO_MAINTENANCE_KEY ||
-      request.headers.get('Authorization') !== 'Bearer ' + env.TURNO_MAINTENANCE_KEY
-    )
-      return fail('Ruta no encontrada.', 404);
+    if (!(await operatorAuthorized(request, env))) return fail('Ruta no encontrada.', 404);
     const data = await parseBody(request),
       email = clean(data?.email, 150).toLowerCase();
     if (!emailPattern.test(email) || email.length > 150) return fail('Revisa el correo.');
