@@ -1,3 +1,5 @@
+// En un service worker, `self` es el ServiceWorkerGlobalScope; TypeScript solo lo sabe con esta anotación.
+const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 const CACHE = 'turno-shell-__BUILD__';
 const SHELL = [
   '/barbero',
@@ -23,7 +25,7 @@ const cacheable = (response) =>
   response.ok &&
   !response.redirected &&
   ![...response.headers.keys()].some((name) => name.includes('token') || name === 'set-cookie');
-self.addEventListener('install', (event) => {
+sw.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
@@ -32,20 +34,20 @@ self.addEventListener('install', (event) => {
         if (!cacheable(response)) throw Error('No se pudo preparar la app.');
         await cache.put(path, response);
       }
-      await self.skipWaiting();
+      await sw.skipWaiting();
     })(),
   );
 });
-self.addEventListener('activate', (event) => {
+sw.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys())
         if (key.startsWith('turno-shell-') && key !== CACHE) await caches.delete(key);
-      await self.clients.claim();
+      await sw.clients.claim();
     })(),
   );
 });
-self.addEventListener('fetch', (event) => {
+sw.addEventListener('fetch', (event) => {
   const request = event.request,
     url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== location.origin || sensitive(request)) return;

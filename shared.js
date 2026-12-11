@@ -1,4 +1,16 @@
+/**
+ * Formulario con acceso a sus campos por nombre (`form.elements.phone`).
+ * @typedef {HTMLFormElement & { elements: HTMLFormControlsCollection & Record<string, any> }} Form
+ */
+/** Elemento por id. Si importa la etiqueta (enlace, campo, formulario…), usa un ayudante de abajo. */
 const $ = (id) => document.getElementById(id);
+const $input = (id) => /** @type {HTMLInputElement} */ ($(id));
+const $form = (id) => /** @type {Form} */ ($(id));
+const $link = (id) => /** @type {HTMLAnchorElement} */ ($(id));
+const $img = (id) => /** @type {HTMLImageElement} */ ($(id));
+const $button = (id) => /** @type {HTMLButtonElement} */ ($(id));
+const $dialog = (id) => /** @type {HTMLDialogElement} */ ($(id));
+const $canvas = (id) => /** @type {HTMLCanvasElement} */ ($(id));
 const values = (form) => Object.fromEntries(new FormData(form));
 const msg = (id, text = '') => {
   $(id).textContent = text;
@@ -30,7 +42,8 @@ async function api(path, body, signal, token) {
   });
   const data = await r.json().catch(() => ({ error: 'No pudimos conectar. Intenta de nuevo.' }));
   if (!r.ok) {
-    const e = new Error(data.error);
+    /** El estado HTTP permite distinguir, por ejemplo, una sesión vencida (401). */
+    const e = /** @type {Error & { status?: number }} */ (new Error(data.error));
     e.status = r.status;
     throw e;
   }
@@ -69,7 +82,25 @@ function bookingOptions(form, s) {
   }
 }
 
-export { $, values, msg, button, element, api, waitLabel, money, rd, bookingOptions };
+export {
+  $,
+  $input,
+  $form,
+  $link,
+  $img,
+  $button,
+  $dialog,
+  $canvas,
+  values,
+  msg,
+  button,
+  element,
+  api,
+  waitLabel,
+  money,
+  rd,
+  bookingOptions,
+};
 export function saves(root, status) {
   let saving = false,
     polling;
