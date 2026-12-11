@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - name: Instalar dependencias
         run: npm ci
+      - name: Revisar formato
+        run: npm run format:check
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
       - name: Preparar el Worker
