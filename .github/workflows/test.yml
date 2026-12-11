@@ -31,6 +31,10 @@ jobs:
         run: npm run lint
       - name: Revisar tipos
         run: npm run typecheck
+      # La imagen trae el repositorio apt de Microsoft, que no usamos y a veces responde 403;
+      # si falla, `apt-get update` aborta la instalación de las dependencias de Chromium.
+      - name: Quitar repositorios apt que no se usan
+        run: sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
       - name: Preparar el Worker
