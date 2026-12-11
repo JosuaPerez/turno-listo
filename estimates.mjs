@@ -123,6 +123,7 @@ export function record(s, t, chairId, outcome, now = Date.now()) {
       t.joined && t.started ? Math.max(0, ((t.calledAt || t.started) - t.joined) / 60000) : null,
     started: t.started || null,
     minutes: t.started ? Math.max(0.1, (now - t.started) / 60000) : 0,
+    onWay: t.onWay != null,
   });
   s.history = s.history.slice(-3000);
 }

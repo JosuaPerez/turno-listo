@@ -93,6 +93,11 @@ export function summarize(s, now = Date.now()) {
   const peakHour = [...peak.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   const noShows = logs.filter((e) => e.outcome === 'no-show').length,
     exits = logs.filter((e) => e.outcome === 'left').length;
+  // «Voy en camino»: solo cuentan quienes llegaron o faltaron. Salir de la fila ya es un aviso.
+  const notified = logs.filter((e) => e.onWay && e.outcome !== 'left'),
+    onWayWeek = notified.length,
+    onWayArrived = notified.filter((e) => e.outcome === 'served').length,
+    noShowsWithoutNotice = logs.filter((e) => e.outcome === 'no-show' && !e.onWay).length;
   const message =
     'Esta semana atendiste ' +
     served.length +
@@ -107,7 +112,8 @@ export function summarize(s, now = Date.now()) {
     noShows +
     '. Salidas de la fila: ' +
     exits +
-    '.';
+    '.' +
+    (onWayWeek ? ' Avisaron que venían: ' + onWayWeek + '; llegaron: ' + onWayArrived + '.' : '');
   return {
     today: todayServed,
     todayWait,
@@ -120,6 +126,9 @@ export function summarize(s, now = Date.now()) {
     peakHour,
     noShows,
     exits,
+    onWayWeek,
+    onWayArrived,
+    noShowsWithoutNotice,
     message,
   };
 }

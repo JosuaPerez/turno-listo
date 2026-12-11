@@ -64,6 +64,8 @@ export interface HistoryEntry {
   waitMinutes: number | null;
   started: number | null;
   minutes: number;
+  /** Si el cliente había avisado que iba en camino. Falta en entradas anteriores a esa función. */
+  onWay?: boolean;
 }
 
 export interface QueueEvent {

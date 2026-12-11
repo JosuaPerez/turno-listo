@@ -375,6 +375,43 @@ test('ingresos estimados usan el precio al atender y el historial no conserva da
       assert.equal(Object.hasOwn(entry, key), false);
 });
 
+test('las estadísticas cuentan quién avisó que venía y quién llegó', () => {
+  // Martes 10 de noviembre de 2026, 11:00 en Santo Domingo; la semana empieza el lunes 9.
+  const now = Date.parse('2026-11-10T15:00:00Z'),
+    s = newShop('camino-stats', 'Camino');
+  /** @param {boolean} onWay */
+  const ticket = (onWay) =>
+    fake({
+      id: crypto.randomUUID(),
+      serviceId: 'corte',
+      joined: now - 40 * 60000,
+      started: now - 30 * 60000,
+      ...(onWay ? { onWay: now - 45 * 60000 } : {}),
+    });
+  record(s, ticket(true), 'principal', 'served', now);
+  record(s, ticket(true), 'principal', 'no-show', now);
+  record(s, ticket(false), 'principal', 'no-show', now);
+  record(s, ticket(true), 'principal', 'left', now);
+  record(s, ticket(true), 'principal', 'served', Date.parse('2026-11-08T15:00:00Z')); // domingo anterior
+  // Entrada anterior a esta función: no tiene el campo y cuenta como «no avisó».
+  s.history.push({ ...s.history[2], onWay: undefined });
+  delete s.history.at(-1).onWay;
+
+  assert.equal(s.history[0].onWay, true);
+  assert.equal(s.history[2].onWay, false);
+  const stats = summarize(s, now);
+  assert.equal(stats.onWayWeek, 2);
+  assert.equal(stats.onWayArrived, 1);
+  assert.equal(stats.noShowsWithoutNotice, 2);
+  assert.match(stats.message, /Avisaron que venían: 2; llegaron: 1\./);
+
+  const empty = summarize(newShop('sin-avisos', 'Sin avisos'), now);
+  assert.equal(empty.onWayWeek, 0);
+  assert.equal(empty.onWayArrived, 0);
+  assert.equal(empty.noShowsWithoutNotice, 0);
+  assert.doesNotMatch(empty.message, /Avisaron/);
+});
+
 test('WhatsApp automático confirma éxito y ofrece modo manual ante rechazo o timeout', async () => {
   const env = {
     WA_ACCESS_TOKEN: crypto.randomUUID(),
