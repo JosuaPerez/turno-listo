@@ -4,8 +4,8 @@
   "start_url": "/barbero",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#171915",
-  "background_color": "#171915",
+  "theme_color": "#13213a",
+  "background_color": "#eef1f5",
   "icons": [
     {
       "src": "/assets/icon-192.png",
