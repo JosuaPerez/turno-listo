@@ -5,7 +5,9 @@ import {secureResponse} from '../security.mjs';
 import assert from 'node:assert/strict';
 import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {route,newShop} from '../api.mjs';
+import {route,newShop,maintain} from '../api.mjs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {localRepository} from '../local-db.mjs';
 import {predict,range,serviceMinutes,record} from '../estimates.mjs';
 import {validHours,reception,summarize} from '../stats.mjs';
@@ -535,4 +537,60 @@ test('Cómo llegar acepta solo enlaces de mapa HTTPS permitidos',async()=>{
  const data=await (await route(new Request('https://example.test/api/v1/b/mapa/estado'),repo)).json();
  assert.equal(data.address,'Av. Duarte 10');assert.deepEqual(data.payments,['efectivo']);
  assert.match(data.mapsUrl,/^https:\/\/ul\.waze\.com\//);
+});
+
+const loggedEntries=mock=>mock.mock.calls.map(call=>JSON.parse(call.arguments[0]));
+
+test('un error inesperado se registra con contexto y el cliente solo recibe un 500 genérico',async t=>{
+ const error=t.mock.method(console,'error',()=>{});
+ const repo={shop:()=>({read:async()=>{throw Error('disco lleno');}})};
+ const response=await route(new Request('http://localhost/api/v1/b/rota/estado'),repo,{},'127.0.0.1');
+ assert.equal(response.status,500);
+ assert.deepEqual(await response.json(),{error:'No pudimos completar la solicitud.'});
+ const [entry]=loggedEntries(error);
+ assert.equal(entry.level,'error');
+ assert.equal(entry.event,'request_failed');
+ assert.equal(entry.method,'GET');
+ assert.equal(entry.path,'/api/v1/b/rota/estado');
+ assert.equal(entry.error.message,'disco lleno');
+ assert.match(entry.error.stack,/disco lleno/);
+});
+
+test('el mantenimiento sigue con las demás barberías si una falla',async t=>{
+ const error=t.mock.method(console,'error',()=>{});
+ const visited=[];
+ const repo={
+  sweep:async()=>{},
+  shops:async()=>['mala','buena'],
+  shop:slug=>({read:async()=>{visited.push(slug);if(slug==='mala')throw Error('JSON dañado');return null;}})
+ };
+ await maintain(repo,{});
+ assert.deepEqual(visited,['mala','buena']);
+ const [entry]=loggedEntries(error);
+ assert.equal(entry.event,'maintenance_shop_failed');
+ assert.equal(entry.slug,'mala');
+ assert.equal(entry.error.message,'JSON dañado');
+});
+
+test('un rechazo de WhatsApp se registra sin teléfono ni nombre',async t=>{
+ const warn=t.mock.method(console,'warn',()=>{});
+ const env={WA_ACCESS_TOKEN:'x',WA_PHONE_NUMBER_ID:'1',WA_API_VERSION:'v20.0',WA_TEMPLATE_SOON:'a',WA_TEMPLATE_CALLED:'b'};
+ const provider=new NotificationProvider(env,async()=>({ok:false,status:400}));
+ assert.equal(await provider.send({id:'t:soon',kind:'soon',phone:'18095550123',name:'Cliente Privado'}),false);
+ const [entry]=loggedEntries(warn);
+ assert.deepEqual({level:entry.level,event:entry.event,kind:entry.kind,status:entry.status},{level:'warn',event:'whatsapp_rejected',kind:'soon',status:400});
+ const raw=warn.mock.calls[0].arguments[0];
+ assert.doesNotMatch(raw,/18095550123|Cliente Privado/);
+});
+
+test('el Worker compilado registra los fallos del mantenimiento programado',async t=>{
+ await import('../build.mjs?'+Date.now());
+ const worker=(await import(pathToFileURL(join(process.cwd(),'dist/server/index.js')).href+'?'+Date.now())).default;
+ const error=t.mock.method(console,'error',()=>{});
+ const pending=[];
+ worker.scheduled({},{DB:{prepare(){throw Error('D1 no disponible');}}},{waitUntil:promise=>pending.push(promise)});
+ await Promise.all(pending);
+ const [entry]=loggedEntries(error);
+ assert.equal(entry.event,'maintenance_failed');
+ assert.equal(entry.error.message,'D1 no disponible');
 });

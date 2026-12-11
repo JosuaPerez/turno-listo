@@ -10,6 +10,10 @@ Fila web para barberías que atienden por llegada. El barbero abre el panel en e
 
 Usa `npm test` para el servidor, `npm run test:browser` para Playwright y `npm run test:all` para ambas. `node --test` pasa en un clon sin dependencias y omite el navegador si no está disponible. Para habilitarlo ejecuta `npm ci` y `npx playwright install chromium`. La prueba busca primero `TURNO_BROWSER_EXECUTABLE`, luego Edge instalado en Windows y finalmente Chromium de Playwright.
 
+GitHub Actions ejecuta todas las pruebas en cada push a `main` y en cada pull request (`.github/workflows/test.yml`). Allí se define `TURNO_REQUIRE_BROWSER=1`, que hace fallar la prueba de navegador en vez de omitirla si Chromium no está disponible.
+
+Los errores del servidor se registran en una línea JSON con `level`, `event`, la ruta o la barbería y el detalle del error (`log.mjs`). En Node aparecen en la consola; en el Worker, en los logs de Cloudflare. El registro nunca incluye nombres, teléfonos, tokens ni cuerpos de solicitud. Si una barbería falla durante el mantenimiento, se registra y se continúa con las demás.
+
 `node build.mjs` prepara el Worker. SQLite local aplica las migraciones de `drizzle/` al arrancar. Para una cuenta local de prueba, configura `DEMO_EMAIL`, `DEMO_PASSWORD` (12 caracteres o más) y, opcionalmente, `DEMO_NAME` y `DEMO_SLUG`. Después ejecuta `node seed.mjs`.
 
 ## Configuración

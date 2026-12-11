@@ -1,3 +1,4 @@
+import {logEvent} from './log.mjs';
 export function notificationUrl(phone,message){
   return 'https://wa.me/'+phone+'?text='+encodeURIComponent(message);
 }
@@ -26,6 +27,8 @@ export class NotificationProvider {
       body:JSON.stringify({messaging_product:'whatsapp',to:item.phone,type:'template',template:{name:item.kind==='soon'?e.WA_TEMPLATE_SOON:e.WA_TEMPLATE_CALLED,language:{code:e.WA_LANGUAGE||'es'}}}),
       signal:AbortSignal.timeout(3500)
     });
+    // Sin teléfono ni nombre: solo el tipo de aviso y el estado HTTP de Meta.
+    if(!result.ok)logEvent('warn','whatsapp_rejected',{kind:item.kind,status:result.status});
     return result.ok;
   }
 }
@@ -46,7 +49,8 @@ export async function dispatchNotices(store,provider){
     const revision=s.revision++;
     if(!await store.write(s,revision))continue;
     let sent=false;
-    try{sent=await provider.send(n);}catch{}
+    try{sent=await provider.send(n);}
+    catch(error){logEvent('error','whatsapp_send_failed',{kind:n.kind},error);}
     for(let attempt=0;attempt<5;attempt++){
       const latest=await store.read(), current=latest?.notices?.find(v=>v.id===n.id);
       if(!current||current.status!=='sending')break;

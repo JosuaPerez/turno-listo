@@ -10,11 +10,16 @@ import {randomUUID} from 'node:crypto';
 
 const browserHelp='Ejecuta npm ci y npx playwright install chromium';
 const bundledEdge='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+// En CI la prueba debe fallar si falta el navegador, en vez de omitirse.
+function unavailable(t){
+ if(process.env.TURNO_REQUIRE_BROWSER==='1')throw Error('No hay navegador disponible. '+browserHelp);
+ t.skip(browserHelp);
+}
 
 async function startBrowser(t){
  let chromium;
  try{({chromium}=await import('playwright'));}
- catch(error){if(error.code!=='ERR_MODULE_NOT_FOUND')throw error;t.skip(browserHelp);return;}
+ catch(error){if(error.code!=='ERR_MODULE_NOT_FOUND')throw error;unavailable(t);return;}
  const paths=[process.env.TURNO_BROWSER_EXECUTABLE,process.platform==='win32'&&bundledEdge,chromium.executablePath()];
  for(const executablePath of new Set(paths.filter(path=>path&&existsSync(path)))){
   try{
@@ -23,7 +28,7 @@ async function startBrowser(t){
    return browser;
   }catch{}
  }
- t.skip(browserHelp);
+ unavailable(t);
 }
 
 async function startServer(t){
