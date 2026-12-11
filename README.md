@@ -36,6 +36,18 @@ Sin credenciales de Meta se muestran enlaces de WhatsApp con el mensaje listo. E
 
 En Sites se usa el Worker de `dist/server/index.js` y un binding D1 llamado `DB`. Aplica las migraciones en orden y configura las variables como secretos. En otro despliegue de Cloudflare, vincula D1 y configura un Cron Trigger cada minuto para el handler `scheduled`. En Sites puedes usar `.github/workflows/maintenance.yml` cuando la URL sea pública. En GitHub, agrega los secretos `TURNO_URL` (origen HTTPS) y `TURNO_MAINTENANCE_KEY`, y activa la variable de repositorio `MAINTENANCE_ENABLED=true` solo cuando corresponda. GitHub ejecuta el cron cada 5 minutos o más y no garantiza puntualidad. Los schedules de repositorios públicos se desactivan tras 60 días sin actividad. El sitio privado mantiene el workflow apagado. El servidor Node local ejecuta mantenimiento cada 30 segundos. El vencimiento de 24 horas también se aplica cada vez que alguien abre esa fila. El planificador hace que la limpieza y los avisos ocurran aunque no haya nadie conectado.
 
+### Demostración en Cloudflare Workers
+
+`wrangler.toml` despliega el Worker con su base D1 y un Cron Trigger cada minuto. Para montarla en otra cuenta, crea la base con `npx wrangler@4 d1 create turno-listo` y pon su `database_id` en `wrangler.toml`. Luego:
+
+1. `npx wrangler@4 login` para iniciar sesión. En la app de Claude en Windows, define antes `XDG_CONFIG_HOME` (por ejemplo `C:\Users\<usuario>\.config`): la sesión guardada en AppData no se comparte con la app.
+2. `npx wrangler@4 d1 migrations apply turno-listo --remote` aplica las migraciones.
+3. `node build.mjs` y `npx wrangler@4 deploy` publican el Worker.
+4. `node cloudflare-secrets.mjs https://<worker>.<subdominio>.workers.dev` genera y sube las claves del servidor. Las guarda en `.data/cloudflare-secretos.json`, que no se sube a Git. Respáldalo: perder `TURNO_PASSWORD_PEPPER` bloquea todas las cuentas.
+5. `node --use-system-ca cloudflare-demo.mjs` crea «Barbería La Esquina» en `/b/barberia-demo` con cuatro clientes de ejemplo. El correo y la contraseña del panel quedan en el mismo archivo.
+
+Para publicar cambios basta con repetir el paso 3. Los turnos se borran a las 24 horas; vuelve a ejecutar el paso 5 para llenar otra vez la fila. El enlace es público: cualquiera puede anotarse, así que úsalo solo para demostraciones.
+
 Al actualizar la demo anterior se descarta su fila de ejemplo y se crea una cuenta desde el panel. Cada barbería tiene un enlace `/b/su-nombre` y su cuenta usa correo y contraseña. La contraseña se guarda con PBKDF2-SHA256 y sal aleatoria. Node local usa 600 000 iteraciones sin secreto adicional. El Worker usa HMAC-SHA256 con un secreto del servidor antes de PBKDF2 con 100 000 iteraciones, el límite de su entorno. Las sesiones caducan a los siete días.
 
 ## Decisiones del MVP
