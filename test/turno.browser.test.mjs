@@ -541,9 +541,10 @@ test(
       assert.equal(await client.locator('#ownOnWay').isVisible(), false);
     }
     assert.equal(await client.locator('#ownOnWay').getAttribute('role'), 'status');
-    // Quien avisó ya fue atendido: las estadísticas lo cuentan.
-    if (!process.env.TURNO_SCREENSHOTS_DIR)
-      await barber.getByRole('button', { name: 'Terminar corte', exact: true }).click();
+    // Quien avisó ya está en el sillón en los dos modos (capturePanels solo lo empieza):
+    // al terminar, las estadísticas lo cuentan. capturePanels deja abierta otra pestaña.
+    await tab(barber, 'Fila');
+    await barber.getByRole('button', { name: 'Terminar corte', exact: true }).click();
     await tab(barber, 'Resumen');
     await text(barber, '#stats', 'Voy en camino · esta semana');
     await text(barber, '#stats', 'Llegaron');
