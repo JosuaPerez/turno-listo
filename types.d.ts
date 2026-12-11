@@ -32,6 +32,8 @@ export interface Ticket {
   extra?: number;
   note?: string;
   soonNotified?: boolean;
+  /** Hora en que el cliente avisó que va en camino. */
+  onWay?: number;
   calledAt?: number;
   deadline?: number;
   started?: number;
@@ -160,6 +162,8 @@ export interface OwnTicketView {
   firstVisit?: boolean;
   note?: string;
   firstVisitMessage?: string;
+  /** Si el cliente ya avisó que va en camino. */
+  onWay?: boolean;
 }
 
 /** Lo que recibe la vista del cliente (GET /api/b/:slug/estado). */

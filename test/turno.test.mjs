@@ -1320,6 +1320,93 @@ test('cada lado solo usa sus acciones; salir de la fila y marcar avisos enviados
   );
 });
 
+test('el cliente avisa que va en camino sin perder ni ganar nada', async () => {
+  const repo = localRepository(mkdtempSync(tmpdir() + '/turno-test-'));
+  const env = { TURNO_RATE_SALT: 'salt-camino' };
+  /** @param {string} path @param {{ body?: object, token?: string, session?: string }} [options] */
+  async function req(path, { body, token, session } = {}) {
+    /** @type {Record<string, string>} */
+    const headers = {};
+    if (token) headers['X-Turno-Token'] = token;
+    if (session) headers.Cookie = session;
+    const result = await route(
+      new Request('https://example.test' + path, {
+        method: body ? 'POST' : 'GET',
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+      repo,
+      env,
+      '192.0.2.60',
+    );
+    return { status: result.status, data: await result.json(), headers: result.headers };
+  }
+  const register = await req('/api/auth/register', {
+    body: {
+      email: 'camino@example.test',
+      password: 'una clave larga y de prueba',
+      slug: 'camino',
+      name: 'Camino',
+    },
+  });
+  const session = /** @type {string} */ (register.headers.get('Set-Cookie')).split(';')[0];
+  /** @param {string} action @param {Record<string, unknown>} [extra] */
+  const admin = (action, extra = {}) => req('/api/agenda', { session, body: { action, ...extra } });
+  const panel = async () => (await req('/api/agenda', { session })).data;
+  /** @param {string} name @param {string} phone */
+  const join = (name, phone) =>
+    req('/api/b/camino/fila', {
+      body: { action: 'join', name, phone, serviceId: 'corte', consent: true },
+    });
+  /** @param {string} [token] */
+  const onWay = (token) => req('/api/b/camino/fila', { token, body: { action: 'on-way' } });
+  /** @param {string} token */
+  const own = async (token) => (await req('/api/b/camino/estado', { token })).data.own;
+
+  const ana = await join('Ana', '8095550121');
+  const beto = await join('Beto', '8095550122');
+  assert.equal((await onWay()).status, 409);
+
+  const marked = await onWay(ana.data.token);
+  assert.equal(marked.status, 200);
+  assert.equal(marked.data.own.onWay, true);
+  assert.equal((await own(beto.data.token)).onWay, false);
+  const stamp = (await panel()).queue[0].onWay;
+  assert.equal(typeof stamp, 'number');
+  assert.equal((await onWay(ana.data.token)).status, 200);
+  assert.equal((await panel()).queue[0].onWay, stamp, 'repetir no cambia la hora');
+
+  // Llamado: el aviso sigue y se puede volver a avisar.
+  const called = (await admin('next', { chairId: 'principal' })).data;
+  assert.equal(called.active.principal.onWay, stamp);
+  assert.equal((await onWay(ana.data.token)).status, 200);
+
+  // Ausente mandado al final: el aviso ya no vale.
+  const back = await admin('no-show', {
+    id: called.active.principal.id,
+    chairId: 'principal',
+    disposition: 'back',
+  });
+  assert.equal(back.status, 200);
+  assert.equal(back.data.queue.at(-1).name, 'Ana');
+  assert.equal(back.data.queue.at(-1).onWay, undefined);
+  assert.equal((await own(ana.data.token)).onWay, false);
+
+  // Ya en el sillón no se puede avisar.
+  const betoCalled = (await admin('next', { chairId: 'principal' })).data.active.principal;
+  assert.equal(betoCalled.name, 'Beto');
+  await admin('start', { id: betoCalled.id, chairId: 'principal' });
+  assert.equal((await onWay(beto.data.token)).status, 409);
+  assert.equal((await panel()).active.principal.onWay, undefined);
+
+  // Después de salir, el token ya no sirve.
+  assert.equal(
+    (await req('/api/b/camino/fila', { token: ana.data.token, body: { action: 'leave' } })).status,
+    200,
+  );
+  assert.equal((await onWay(ana.data.token)).status, 409);
+});
+
 test('las claves se comparan completas, sin aceptar prefijos ni tipos raros', async () => {
   assert.equal(await secretMatches('clave-correcta', 'clave-correcta'), true);
   for (const wrong of [
