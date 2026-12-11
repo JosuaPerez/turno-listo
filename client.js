@@ -184,7 +184,8 @@ function publicRender(s) {
     (s.own?.status === 'waiting' &&
       ((s.own.range?.[0] ?? Infinity) <= 15 || (s.own.position ?? Infinity) <= 2));
   $('ownOnWayActions').hidden = !near || !!s.own?.onWay;
-  $('ownOnWay').hidden = !s.own?.onWay;
+  // En el sillón el aviso ya no importa, igual que en el panel del barbero.
+  $('ownOnWay').hidden = !s.own?.onWay || s.own.status === 'serving';
   if (s.own) msg('ownBarber', 'Con ' + (s.own.barber || 'el primero disponible'));
   const changeForm = $form('ownReassign');
   changeForm.hidden = s.chairs.length < 2 || s.own?.status !== 'waiting';

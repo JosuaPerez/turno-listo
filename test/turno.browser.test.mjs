@@ -534,6 +534,13 @@ test(
       assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
     assert.deepEqual(errors, []);
     await capturePanels(barber, browser, base);
+    if (!process.env.TURNO_SCREENSHOTS_DIR) {
+      // capturePanels ya empieza el corte cuando saca capturas; aquí lo hacemos sin ellas.
+      await barber.getByRole('button', { name: 'Llegó · Empezar corte' }).click();
+      await text(client, '#ownText', 'En el sillón');
+      assert.equal(await client.locator('#ownOnWay').isVisible(), false);
+    }
+    assert.equal(await client.locator('#ownOnWay').getAttribute('role'), 'status');
     await tab(barber, 'Fila');
     const config = await (await barber.request.get(base + '/api/v1/agenda')).json();
     const added = await barber.request.post(base + '/api/v1/agenda', {
