@@ -336,14 +336,14 @@ test(
     assert.ok(
       chips.every((chip) => chip.width >= 44 && chip.height >= 44 && chip.border === '1px'),
     );
-    assert.equal(chips[0].borderColor, 'rgb(133, 139, 120)');
-    assert.equal(chips[1].background, 'rgb(218, 255, 135)');
+    assert.equal(chips[0].borderColor, 'rgb(138, 150, 168)');
+    assert.equal(chips[1].background, 'rgb(29, 78, 158)');
     const sunday = days.locator('.day-chip').first();
     await sunday.click();
     assert.equal(await sunday.locator('input').isChecked(), true);
     assert.equal(
       await sunday.locator('span').evaluate((el) => getComputedStyle(el).backgroundColor),
-      'rgb(218, 255, 135)',
+      'rgb(29, 78, 158)',
     );
     await sunday.click();
     await enabled(barber, '#saveSettings');
@@ -363,7 +363,7 @@ test(
       const style = getComputedStyle(tab);
       return [style.backgroundColor, style.borderTopColor];
     });
-    assert.deepEqual(activeTab, ['rgba(0, 0, 0, 0)', 'rgb(218, 255, 135)']);
+    assert.deepEqual(activeTab, ['rgba(0, 0, 0, 0)', 'rgb(200, 32, 58)']);
     if (process.env.TURNO_SCREENSHOTS_DIR) {
       await mkdir(process.env.TURNO_SCREENSHOTS_DIR, { recursive: true });
       await barber.screenshot({ path: join(process.env.TURNO_SCREENSHOTS_DIR, '0-barra.png') });
@@ -527,7 +527,7 @@ test(
     assert.equal(await barber.locator('#nextBar').isVisible(), false);
     assert.equal(
       await client.locator('.hero').evaluate((el) => getComputedStyle(el).backgroundColor),
-      'rgb(218, 255, 135)',
+      'rgb(255, 212, 71)',
     );
     assert.match(response.headers()['content-security-policy'], /style-src 'self';/);
     for (const page of [barber, client, second])

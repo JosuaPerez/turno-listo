@@ -327,6 +327,20 @@ function renderMetrics(s) {
   $link('statsWa').href = 'https://wa.me/?text=' + encodeURIComponent(stats.message);
 }
 
+/**
+ * Botón de icono: el nombre accesible y el globo de ayuda dicen la acción completa.
+ * @param {string} symbol
+ * @param {string} label
+ * @param {() => unknown} action
+ */
+function iconButton(symbol, label, action) {
+  const b = button(symbol, action, true);
+  b.classList.add('icon');
+  b.setAttribute('aria-label', label);
+  b.title = label;
+  return b;
+}
+
 /** @param {import('./types.js').AdminView} s */
 function newBadge(s) {
   return element(
@@ -379,7 +393,7 @@ function renderChairs(s) {
       }
       card.append(element('p', t.name || 'Cliente sin nombre', 'chair-client'));
       if (t.firstVisit) card.append(newBadge(s));
-      if (!t.started && t.onWay) card.append(element('span', 'En camino', 'queue-badge'));
+      if (!t.started && t.onWay) card.append(element('span', 'En camino', 'queue-badge on-way'));
       if (t.note) card.append(element('p', t.note, 'turn-note'));
       const timing = element('div', null, 'chair-meta');
       timing.append(element('span', serviceName(s, t.serviceId), 'quiet'));
@@ -445,30 +459,23 @@ function renderQueue(s) {
         ),
       );
     if (t.firstVisit) heading.append(newBadge(s));
-    if (t.onWay) heading.append(element('span', 'En camino', 'queue-badge'));
+    if (t.onWay) heading.append(element('span', 'En camino', 'queue-badge on-way'));
     info.append(
       heading,
       element('small', serviceName(s, t.serviceId) + ' · ' + t.minutes + ' min'),
     );
     if (t.note) info.append(element('p', t.note, 'turn-note'));
-    const remove = button('Quitar', () => change('remove', { id: t.id }), true);
-    remove.setAttribute('aria-label', 'Quitar a ' + t.name);
+    const remove = iconButton('✕', 'Quitar a ' + t.name, () => change('remove', { id: t.id }));
     const controls = element('div', null, 'queue-actions');
     /** @param {'up' | 'down' | 'first'} direction */
     const move = (direction) =>
       change('reorder', { id: t.id, direction, revision: state.revision });
-    const up = button('Subir', () => move('up'), true),
-      down = button('Bajar', () => move('down'), true);
+    const up = iconButton('↑', 'Subir a ' + t.name, () => move('up')),
+      down = iconButton('↓', 'Bajar a ' + t.name, () => move('down'));
     up.disabled = i === 0;
     down.disabled = i === s.queue.length - 1;
-    up.setAttribute('aria-label', 'Subir a ' + t.name);
-    down.setAttribute('aria-label', 'Bajar a ' + t.name);
     controls.append(up, down);
-    if (i > 0) {
-      const first = button('Primero', () => move('first'), true);
-      first.setAttribute('aria-label', 'Pasar primero a ' + t.name);
-      controls.append(first);
-    }
+    if (i > 0) controls.append(iconButton('⇈', 'Pasar primero a ' + t.name, () => move('first')));
     if (s.chairs.length > 1) {
       const edit = element('form', null, 'queue-edit');
       edit.hidden = true;
@@ -749,10 +756,12 @@ function fillSettings(s) {
 /** @param {boolean} intoWizard */
 function moveWizardEditors(intoWizard) {
   const container = $('wizardServices');
-  const list = $('serviceSettings'),
+  // Los títulos de las columnas viajan con la lista: en el asistente también hacen falta.
+  const head = $('serviceHead'),
+    list = $('serviceSettings'),
     add = $('addService');
-  if (intoWizard) container.append(list, add);
-  else $('serviceSection').append(list, add);
+  if (intoWizard) container.append(head, list, add);
+  else $('serviceSection').append(head, list, add);
 }
 
 function showWizard() {

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#171915"><title>Turno Listo · Barbería</title>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#13213a"><title>Turno Listo · Barbería</title>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/icon-192.png"><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/assets/app.css"><script type="module" src="/assets/app.js"></script></head>
 <body><header><a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Turno Listo</a><a id="nav" class="nav" href="/" hidden>Vista de clientes</a></header>
 <main><section id="resetView" hidden><h1>Nueva contraseña</h1><form id="resetForm" class="card lock"><label>Contraseña nueva<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button>Guardar contraseña</button></form><p id="resetStatus" role="status"></p><a class="btn secondary" href="/barbero">Volver al panel</a></section>
@@ -85,7 +85,7 @@
     <div id="chairSettings" class="editor-list"></div><button type="button" id="addChair" class="secondary">Añadir barbero</button>
    </details>
    <details class="card settings-section" id="serviceSection"><summary>Servicios</summary>
-    <div class="service-editor editor-head" aria-hidden="true"><span>Nombre</span><span>Min</span><span>RD$</span></div>
+    <div id="serviceHead" class="service-editor editor-head" aria-hidden="true"><span>Servicio</span><span>Min</span><span>Precio RD$</span></div>
     <div id="serviceSettings" class="editor-list"></div><button type="button" id="addService" class="secondary">Añadir servicio</button>
    </details>
    <details class="card settings-section" id="hoursSection"><summary>Horario</summary>
