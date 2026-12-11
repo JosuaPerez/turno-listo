@@ -1,0 +1,7 @@
+dist/
+vendor/
+drizzle/
+package-lock.json
+*.html
+*.md
+.openai/
