@@ -312,6 +312,18 @@ function renderMetrics(s) {
     card.append(element('h3', 'Por barbero'), table);
     $('stats').append(card);
   }
+  // Solo aparece cuando alguien avisó: sin uso, una tarjeta en ceros no dice nada.
+  if (stats.onWayWeek > 0) {
+    const card = element('section', null, 'card'),
+      tiles = element('div', null, 'stats-tiles');
+    tiles.append(
+      tile('Avisaron', stats.onWayWeek),
+      tile('Llegaron', stats.onWayArrived),
+      tile('Ausencias sin aviso', stats.noShowsWithoutNotice),
+    );
+    card.append(element('h3', 'Voy en camino · esta semana'), tiles);
+    $('stats').append(card);
+  }
   $link('statsWa').href = 'https://wa.me/?text=' + encodeURIComponent(stats.message);
 }
 
