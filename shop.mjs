@@ -1,5 +1,6 @@
 import { firstChair } from './estimates.mjs';
 import { validHours } from './stats.mjs';
+/** @type {Omit<import('./types.js').Shop, 'slug' | 'revision'> & { slug: string }} */
 export const initial = {
   address: '',
   mapsUrl: '',
@@ -23,13 +24,19 @@ export const initial = {
   qrShared: false,
   noShowMinutes: 5,
   autoSkip: false,
-  hours: validHours(),
+  hours: /** @type {import('./types.js').Hours} */ (validHours()),
   services: [
     { id: 'corte', name: 'Corte', minutes: 30 },
     { id: 'corte-barba', name: 'Corte y barba', minutes: 45 },
     { id: 'cejas', name: 'Cejas', minutes: 10 },
   ],
 };
+/**
+ * @param {string} slug
+ * @param {string} name
+ * @returns {import('./types.js').Shop}
+ */
 export function newShop(slug, name) {
-  return { ...structuredClone(initial), slug, name };
+  // La revisión vive en su propia columna; repository.mjs la agrega al leer.
+  return /** @type {import('./types.js').Shop} */ ({ ...structuredClone(initial), slug, name });
 }

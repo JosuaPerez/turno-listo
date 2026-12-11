@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repository } from './repository.mjs';
 const root = fileURLToPath(new URL('.', import.meta.url));
+/** @param {string} [dir] */
 export function localRepository(dir = process.env.TURNO_DATA || join(root, '.data')) {
   mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(join(dir, 'turnos.sqlite'));
@@ -26,8 +27,10 @@ export function localRepository(dir = process.env.TURNO_DATA || join(root, '.dat
     }
   }
   return repository({
+    /** @param {string} sql */
     prepare(sql) {
       return {
+        /** @param {any[]} params Valores de SQLite (texto, número o null). */
         bind(...params) {
           const stmt = db.prepare(sql);
           return {
@@ -38,10 +41,14 @@ export function localRepository(dir = process.env.TURNO_DATA || join(root, '.dat
         },
       };
     },
+    /** @param {import('./types.js').BoundStatement[]} statements */
     batch(statements) {
       db.exec('BEGIN IMMEDIATE');
       try {
-        const results = statements.map((statement) => statement.run());
+        // node:sqlite es síncrono: run() devuelve el resultado, no una promesa.
+        const results = statements.map(
+          (statement) => /** @type {{ meta: { changes: number | bigint } }} */ (statement.run()),
+        );
         db.exec('COMMIT');
         return results;
       } catch (error) {

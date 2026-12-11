@@ -7,6 +7,12 @@ import {
   parseBody,
 } from './auth.mjs';
 import { clean, fail, json, ticket } from './http.mjs';
+/**
+ * @param {import('./types.js').Repository} repo
+ * @param {string} email
+ * @param {string} origin
+ * @param {number} [now]
+ */
 export async function issueReset(repo, email, origin, now = Date.now()) {
   const account = await repo.account(email);
   if (!account) return null;
@@ -17,6 +23,13 @@ export async function issueReset(repo, email, origin, now = Date.now()) {
   await repo.createReset(await digest(token), account.slug, expires);
   return { link: link.href, expires };
 }
+/**
+ * @param {Request} request
+ * @param {import('./types.js').Repository} repo
+ * @param {import('./types.js').Env} env
+ * @param {string} ip
+ * @param {boolean} operator
+ */
 export async function resetRoute(request, repo, env, ip, operator) {
   if (request.method !== 'POST') return fail('Método inválido.', 405);
   if (operator) {

@@ -11,8 +11,10 @@ export function publicView(s, token) {
   const t = token ? s.queue.find((t) => t.token === token) : null;
   const active = token ? activeTickets(s).find((t) => t.token === token) : null;
   const now = Date.now();
+  /** @param {string | null} chairId */
   const estimate = (chairId) => {
-    const virtual = { chairId };
+    // Turno imaginario al final de la fila: cuánto esperaría quien se anote ahora.
+    const virtual = /** @type {import('./types.js').Ticket} */ ({ chairId });
     return range(predict({ ...s, queue: [...s.queue, virtual] }, virtual, now));
   };
   const chairs = s.chairs.map((c) => ({
@@ -73,6 +75,7 @@ export function publicView(s, token) {
  * @param {import('./notifications.mjs').NotificationProvider} provider
  */
 export function adminView(s, provider) {
+  /** @type {<V extends { token: string }>(t: V) => Omit<V, 'token'>} */
   const omitToken = ({ token, ...t }) => t;
   return {
     ...s,

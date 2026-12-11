@@ -5,7 +5,7 @@ import { secureResponse } from '../security.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { route, newShop, maintain } from '../api.mjs';
+import { route, newShop as createShop, maintain } from '../api.mjs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { localRepository } from '../local-db.mjs';
@@ -13,13 +13,19 @@ import { predict, range, serviceMinutes, record } from '../estimates.mjs';
 import { validHours, reception, summarize } from '../stats.mjs';
 import { makePassword, verifyPassword, digest, secretMatches } from '../auth.mjs';
 
+// Las pruebas arman turnos, historial y repositorios con solo los campos que usa cada caso.
+/** @type {(slug: string, name: string) => any} */
+const newShop = createShop;
+/** @type {(value: object) => any} */
+const fake = (value) => value;
+
 test('calcula en paralelo, limita la espera a su fila y aprende tras tres cortes', () => {
   const now = Date.now(),
     s = newShop('prueba', 'Prueba');
   s.chairs.push({ id: 'dos', name: 'Sillón 2' });
   s.active.principal = { started: now - 10 * 60000, minutes: 30 };
-  const a = { serviceId: 'corte', minutes: 30, chairId: 'principal' },
-    b = { serviceId: 'corte', minutes: 30, chairId: 'dos' };
+  const a = fake({ serviceId: 'corte', minutes: 30, chairId: 'principal' }),
+    b = fake({ serviceId: 'corte', minutes: 30, chairId: 'dos' });
   s.queue = [a, b];
   assert.deepEqual(range(predict(s, a, now)), [20, 25]);
   assert.deepEqual(range(predict(s, b, now)), [0, 0]);
@@ -253,7 +259,7 @@ test('avisa una sola vez con sillón ocupado y espera corta', async () => {
   const get = () => route(new Request('http://localhost/api/b/avisos/estado'), repo);
   const store = repo.shop('avisos');
   await get();
-  let shop = await store.read();
+  let shop = fake(await store.read());
   assert.equal(shop.notices.length, 0);
   shop.active.principal = { id: 'active', joined: now, started: now - 20 * 60000, minutes: 30 };
   assert.equal(await store.write({ ...shop, revision: shop.revision + 1 }, shop.revision), true);
@@ -272,7 +278,7 @@ test('avisa una sola vez con sillón ocupado y espera corta', async () => {
 test('Worker sin invitación bloquea el registro', async () => {
   const response = await route(
     new Request('https://example.test/api/auth/register', { method: 'POST' }),
-    {},
+    fake({}),
     { TURNO_RUNTIME: 'worker' },
   );
   assert.equal(response.status, 503);
@@ -343,7 +349,7 @@ test('un enlace de recuperación cambia la contraseña e invalida las sesiones',
 test('ingresos estimados usan el precio al atender y el historial no conserva datos personales', () => {
   const now = Date.parse('2026-11-10T15:00:00Z'),
     s = newShop('cortes', 'Cortes');
-  const t = {
+  const t = fake({
     id: crypto.randomUUID(),
     name: 'Cliente Privado',
     phone: '18095550101',
@@ -351,7 +357,7 @@ test('ingresos estimados usan el precio al atender y el historial no conserva da
     serviceId: 'corte',
     started: now - 30 * 60000,
     joined: now - 40 * 60000,
-  };
+  });
   record(s, t, 'principal', 'served', now - 86400000);
   assert.equal(summarize(s, now).week_revenue, null);
   assert.doesNotMatch(summarize(s, now).message, /Ingresos/);
@@ -387,14 +393,14 @@ test('WhatsApp automático confirma éxito y ofrece modo manual ante rechazo o t
         notices: [{ id: 'turno:called', kind: 'called', status: 'pending', phone: '18095550101' }],
       },
       calls = 0;
-    const store = {
+    const store = fake({
       read: () => structuredClone(s),
       write: (next, revision) => {
         if (s.revision !== revision) return false;
         s = structuredClone(next);
         return true;
       },
-    };
+    });
     const provider = new NotificationProvider(env, async (url, options) => {
       calls++;
       assert.match(url, /^https:\/\/graph\.facebook\.com\//);
@@ -584,7 +590,7 @@ test('consultar una fila estable no escribe y devuelve la revisión', async () =
   let reads = 0,
     writes = 0,
     rateWrites = 0;
-  const repo = {
+  const repo = fake({
     rate: () => {
       rateWrites++;
       return 1;
@@ -599,7 +605,7 @@ test('consultar una fila estable no escribe y devuelve la revisión', async () =
         return true;
       },
     }),
-  };
+  });
   const get = () =>
     route(new Request('https://example.test/api/b/poll/estado'), repo, {}, '192.0.2.22');
   assert.equal((await (await get()).json()).revision, 7);
@@ -650,7 +656,7 @@ test('v1 y el alias ejecutan la misma acción con cabeceras de transición', asy
   assert.equal(future.headers.get('Deprecation'), null);
   const closed = await route(
     new Request('https://example.test/api/v1/auth/register', { method: 'POST' }),
-    {},
+    fake({}),
     { TURNO_RUNTIME: 'worker' },
   );
   assert.equal(closed.status, 503);
@@ -1066,7 +1072,7 @@ test('primera visita suma minutos y protege la nota hasta su caducidad', async (
   assert.equal(joined.own.firstVisitMessage, 'Bienvenido');
   assert.doesNotMatch(await (await get('estado')).text(), /las puntas|Bienvenido/);
   const store = repo.shop(s.slug),
-    state = await store.read(),
+    state = fake(await store.read()),
     rev = state.revision++;
   assert.equal(state.queue[0].minutes, 35);
   for (const minutes of [15, 20, 25])
@@ -1138,13 +1144,13 @@ const loggedEntries = (mock) => mock.mock.calls.map((call) => JSON.parse(call.ar
 
 test('un error inesperado se registra con contexto y el cliente solo recibe un 500 genérico', async (t) => {
   const error = t.mock.method(console, 'error', () => {});
-  const repo = {
+  const repo = fake({
     shop: () => ({
       read: async () => {
         throw Error('disco lleno');
       },
     }),
-  };
+  });
   const response = await route(
     new Request('http://localhost/api/v1/b/rota/estado'),
     repo,
@@ -1165,7 +1171,7 @@ test('un error inesperado se registra con contexto y el cliente solo recibe un 5
 test('el mantenimiento sigue con las demás barberías si una falla', async (t) => {
   const error = t.mock.method(console, 'error', () => {});
   const visited = [];
-  const repo = {
+  const repo = fake({
     sweep: async () => {},
     shops: async () => ['mala', 'buena'],
     shop: (slug) => ({
@@ -1175,7 +1181,7 @@ test('el mantenimiento sigue con las demás barberías si una falla', async (t) 
         return null;
       },
     }),
-  };
+  });
   await maintain(repo, {});
   assert.deepEqual(visited, ['mala', 'buena']);
   const [entry] = loggedEntries(error);
@@ -1195,12 +1201,9 @@ test('un rechazo de WhatsApp se registra sin teléfono ni nombre', async (t) => 
   };
   const provider = new NotificationProvider(env, async () => ({ ok: false, status: 400 }));
   assert.equal(
-    await provider.send({
-      id: 't:soon',
-      kind: 'soon',
-      phone: '18095550123',
-      name: 'Cliente Privado',
-    }),
+    await provider.send(
+      fake({ id: 't:soon', kind: 'soon', phone: '18095550123', name: 'Cliente Privado' }),
+    ),
     false,
   );
   const [entry] = loggedEntries(warn);

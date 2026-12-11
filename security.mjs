@@ -5,6 +5,10 @@ export const securityHeaders = {
   'Referrer-Policy': 'no-referrer',
   'X-Frame-Options': 'DENY',
 };
+/**
+ * @param {Response} response
+ * @param {boolean} [production]
+ */
 export function secureResponse(response, production = false) {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(securityHeaders)) headers.set(name, value);

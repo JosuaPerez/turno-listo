@@ -51,7 +51,8 @@ export interface Notice {
 }
 
 export interface HistoryEntry {
-  chairId: string | null;
+  /** Puede faltar en turnos antiguos sin sillón asignado. */
+  chairId?: string | null;
   firstVisit: boolean;
   serviceId: string;
   serviceName: string | null;
@@ -65,7 +66,7 @@ export interface HistoryEntry {
 
 export interface QueueEvent {
   outcome: 'pause' | 'resume' | 'reorder' | 'reassign';
-  chairId: string | null;
+  chairId?: string | null;
   at: number;
 }
 
@@ -98,7 +99,7 @@ export interface Shop {
   chairs: Chair[];
   queue: Ticket[];
   /** Turno llamado o en curso por sillón. */
-  active: Record<string, Ticket>;
+  active: Record<string, ActiveTicket>;
   /** Formato anterior a varios sillones; normalize() lo pasa a `active`. */
   current: Ticket | null;
   notices: Notice[];
@@ -116,3 +117,31 @@ export interface ActionContext {
 
 /** Cuerpo JSON de una acción; cada acción valida los campos que usa. */
 export type ActionInput = Record<string, any> & { action?: unknown };
+
+/** Variables de entorno (process.env en Node, env en el Worker). */
+export type Env = Record<string, string | undefined>;
+
+type Awaitable<T> = T | Promise<T>;
+type RunResult = { meta: { changes: number | bigint } };
+
+/** Subconjunto de D1 que usa repository.mjs; local-db.mjs lo imita con node:sqlite. */
+export interface BoundStatement {
+  first(): Awaitable<any>;
+  all(): Awaitable<{ results: any[] }>;
+  run(): Awaitable<RunResult>;
+}
+export interface Database {
+  prepare(sql: string): { bind(...params: unknown[]): BoundStatement };
+  batch(statements: BoundStatement[]): Awaitable<RunResult[]>;
+}
+
+export type Repository = ReturnType<typeof import('./repository.mjs').repository>;
+
+/** Lectura y escritura con control de revisión del estado de una barbería. */
+export interface ShopStore {
+  read(): Promise<Shop | null>;
+  write(next: Shop, revision: number): Promise<boolean>;
+}
+
+/** Turno llamado o en curso: siempre tiene hora de llamada y plazo para presentarse. */
+export type ActiveTicket = Ticket & { calledAt: number; deadline: number };

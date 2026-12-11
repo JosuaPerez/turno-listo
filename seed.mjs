@@ -20,7 +20,7 @@ const repo = localRepository();
 const created = await repo.createAccount(
   {
     slug,
-    email: email.toLowerCase(),
+    email: /** @type {string} */ (email).toLowerCase(),
     hash: await makePassword(password, process.env.TURNO_PASSWORD_PEPPER),
   },
   newShop(slug, name),

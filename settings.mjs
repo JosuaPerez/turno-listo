@@ -58,9 +58,10 @@ function readChairs(s, input) {
     };
   });
 }
-/** @type {(price: number | null) => boolean} */
+/** @type {(price: number | null | undefined) => boolean} */
 const validPrice = (price) =>
-  price === null || (Number.isFinite(price) && price >= 0 && price <= 100000);
+  price === null ||
+  (typeof price === 'number' && Number.isFinite(price) && price >= 0 && price <= 100000);
 /** @type {(services: import('./types.js').Service[]) => boolean} */
 const validServices = (services) =>
   services.length >= 1 &&
