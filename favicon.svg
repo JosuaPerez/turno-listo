@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs><clipPath id="r"><rect x="3" y="3" width="58" height="58" rx="16"/></clipPath></defs>
-  <g clip-path="url(#r)">
-    <rect width="64" height="64" fill="#fff"/>
-    <path d="M-10 30 30 -10M-10 58 58 -10M10 70 70 10M38 70 70 38" stroke="#c8203a" stroke-width="9"/>
-    <path d="M-10 44 44 -10M-4 72 72 -4M24 72 72 24" stroke="#1d4e9e" stroke-width="9"/>
-  </g>
-  <rect x="3" y="3" width="58" height="58" rx="16" fill="none" stroke="#13213a" stroke-width="4"/>
+  <defs>
+    <!-- Poste de barbería: rojo, blanco, azul, blanco, en franjas iguales a 45°. -->
+    <pattern id="poste" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <rect width="24" height="24" fill="#fff"/>
+      <rect width="8" height="24" fill="#c8203a"/>
+      <rect x="12" width="8" height="24" fill="#1d4e9e"/>
+    </pattern>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#poste)" stroke="#13213a" stroke-width="4"/>
 </svg>
