@@ -21,7 +21,7 @@ const assets=JSON.stringify({
 const swSource=readFileSync('sw.js','utf8');
 const swVersion=createHash('sha256').update(swSource).update(html).update(assets).digest('hex').slice(0,16);
 const sw=JSON.stringify(swSource.replace('__BUILD__',swVersion));
-const modules=['estimates','notifications','stats','http','shop','auth','repository','security','password-reset','api'];
+const modules=['log','estimates','notifications','stats','http','shop','auth','repository','security','password-reset','api'];
 const identifiers=/^[A-Za-z_$][\w$]*$/;
 function names(list){
   const result=list.split(',').map(v=>v.trim());
@@ -76,10 +76,16 @@ export default {
   async fetch(request,env,ctx){
     let response;
     try{response=await handle(request,env,ctx);}
-    catch{response=__http.withApiHeaders(new URL(request.url).pathname,__http.fail('No pudimos completar la solicitud.',500));}
+    catch(error){
+      const path=new URL(request.url).pathname;
+      __log.logEvent('error','request_failed',{method:request.method,path},error);
+      response=__http.withApiHeaders(path,__http.fail('No pudimos completar la solicitud.',500));
+    }
     return __security.secureResponse(response,true);
   },
-  scheduled(controller,env,ctx){ctx.waitUntil(__api.maintain(__repository.repository(env.DB),env));}
+  scheduled(controller,env,ctx){
+    ctx.waitUntil(__api.maintain(__repository.repository(env.DB),env).catch(error=>__log.logEvent('error','maintenance_failed',{},error)));
+  }
 };
 `;
 mkdirSync('dist/server',{recursive:true});

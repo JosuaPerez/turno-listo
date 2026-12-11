@@ -5,6 +5,7 @@ import {firstChair,chairAccepts,pauseRemaining,nextFor,estimatedMinutes,range,pr
 import {resetRoute} from './password-reset.mjs';
 import {initial,newShop} from './shop.mjs';
 import {clean,json,fail,ticket,apiPath,withApiHeaders} from './http.mjs';
+import {logEvent} from './log.mjs';
 export {initial,newShop};
 export function phoneNumber(value) {
   const digits=clean(value,24).replace(/\D/g,'');
@@ -97,7 +98,11 @@ function expirePersonal(s,now){
 export async function maintain(repo,env){
   const provider=new NotificationProvider(env);
   await repo.sweep();
-  for(const slug of await repo.shops())await tick(repo.shop(slug),provider);
+  // Una barbería con datos dañados no debe frenar el mantenimiento de las demás.
+  for(const slug of await repo.shops()){
+    try{await tick(repo.shop(slug),provider);}
+    catch(error){logEvent('error','maintenance_shop_failed',{slug},error);}
+  }
 }
 export async function tick(store,provider){
   for(let attempt=0;attempt<5;attempt++){
@@ -137,7 +142,10 @@ export async function route(request, repo, env={}, ip='unknown', defer) {
   const url=new URL(request.url), pathname=apiPath(url.pathname);
   let response;
   try{response=await handleRoute(request,repo,env,ip,defer,url,pathname);}
-  catch{response=fail('No pudimos completar la solicitud.',500);}
+  catch(error){
+    logEvent('error','request_failed',{method:request.method,path:url.pathname},error);
+    response=fail('No pudimos completar la solicitud.',500);
+  }
   return withApiHeaders(url.pathname,response);
 }
 async function handleRoute(request,repo,env,ip,defer,url,pathname){

@@ -7,6 +7,7 @@ import {maintain,route} from './api.mjs';
 import {withApiHeaders} from './http.mjs';
 import {secureResponse} from './security.mjs';
 import {localRepository} from './local-db.mjs';
+import {logEvent} from './log.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url));
 const env={...process.env,TURNO_RATE_SALT:process.env.TURNO_RATE_SALT||randomBytes(24).toString('hex')};
 const repo=localRepository();
@@ -34,7 +35,7 @@ let maintaining=false;
 setInterval(async()=>{
   if(maintaining)return;
   maintaining=true;
-  try{await maintain(repo,env);}catch{console.error('No se pudo completar el mantenimiento.');}
+  try{await maintain(repo,env);}catch(error){logEvent('error','maintenance_failed',{},error);}
   finally{maintaining=false;}
 },30000).unref();
 const server=createServer(async (req,res)=>{
@@ -64,7 +65,7 @@ const server=createServer(async (req,res)=>{
     }
     const response=await route(new Request(url,{method:req.method,headers:req.headers,body:size?Buffer.concat(chunks):undefined}),repo,env,req.socket.remoteAddress);
     await send(response);
-  }catch{console.error('Error al procesar la solicitud.');if(!res.headersSent)await send(new Response('Error interno.',{status:500}));}
+  }catch(error){logEvent('error','request_failed',{method:req.method,path:pathname},error);if(!res.headersSent)await send(new Response('Error interno.',{status:500}));}
 }).listen(port,host,()=>{
   console.log('Crea tu barbería en http://localhost:'+server.address().port+'/barbero');
 });
