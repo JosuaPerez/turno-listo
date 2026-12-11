@@ -10,7 +10,9 @@ Fila web para barberías que atienden por llegada. El barbero abre el panel en e
 
 Usa `npm test` para el servidor, `npm run test:browser` para Playwright y `npm run test:all` para ambas. `node --test` pasa en un clon sin dependencias y omite el navegador si no está disponible. Para habilitarlo ejecuta `npm ci` y `npx playwright install chromium`. La prueba busca primero `TURNO_BROWSER_EXECUTABLE`, luego Edge instalado en Windows y finalmente Chromium de Playwright.
 
-GitHub Actions ejecuta todas las pruebas en cada push a `main` y en cada pull request (`.github/workflows/test.yml`). Allí se define `TURNO_REQUIRE_BROWSER=1`, que hace fallar la prueba de navegador en vez de omitirla si Chromium no está disponible.
+GitHub Actions ejecuta todas las pruebas en cada push a `main` y en cada pull request (`.github/workflows/test.yml`). Allí se define `TURNO_REQUIRE_BROWSER=1`, que hace fallar la prueba de navegador en vez de omitirla si Chromium no está disponible. El mismo workflow revisa el formato: ejecuta `npm run format` antes de subir cambios (Prettier, configurado en `.prettierrc.json`).
+
+La API está separada por responsabilidad: `api.mjs` enruta, autentica y escribe con control de revisión; `actions.mjs` contiene cada acción del cliente y del barbero; `settings.mjs` valida Ajustes; `queue.mjs` reúne las reglas de la fila; `views.mjs` arma lo que ve cada quien; y `maintenance.mjs` aplica vencimientos y avisos. Si agregas un módulo de servidor, inclúyelo en la lista de `build.mjs` después de los módulos que importa.
 
 Los errores del servidor se registran en una línea JSON con `level`, `event`, la ruta o la barbería y el detalle del error (`log.mjs`). En Node aparecen en la consola; en el Worker, en los logs de Cloudflare. El registro nunca incluye nombres, teléfonos, tokens ni cuerpos de solicitud. Si una barbería falla durante el mantenimiento, se registra y se continúa con las demás.
 
