@@ -16,15 +16,18 @@ const publicSlug = location.pathname.split('/')[2] || 'turno-listo';
 const publicPath = '/api/v1/b/' + encodeURIComponent(publicSlug);
 const tokenKey = 'turno-ticket:' + publicSlug;
 let token = '',
+  /** @type {string | null | undefined} Huella del último estado pintado, para no repintar igual. */
   previousPublic,
+  /** @type {import('./types.js').PublicView | undefined} */
   publicState,
+  /** @type {string | null | undefined} */
   choiceOptions;
 const savedKey = 'turno-remember:' + publicSlug;
 const chairKey = 'turno-chair:' + publicSlug;
 const queueSaves = saves($('client'), 'publicSaving');
 function remembered() {
   try {
-    return JSON.parse(localStorage.getItem(savedKey));
+    return JSON.parse(localStorage.getItem(savedKey) ?? 'null');
   } catch {
     return null;
   }
@@ -43,13 +46,15 @@ function personalLink() {
   return url.href;
 }
 const weekdays = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+/** @param {import('./types.js').Service} v */
 function priceLabel(v) {
   return v.price == null ? '' : money.format(v.price);
 }
+/** @param {import('./types.js').PublicView} s */
 function renderChoices(s) {
   const options = [
     ...(s.mode === 'shared'
-      ? [{ id: 'any', name: 'Cualquiera disponible', range: s.anyRange }]
+      ? [{ id: 'any', name: 'Cualquiera disponible', specialty: '', state: '', range: s.anyRange }]
       : []),
     ...s.chairs,
   ];
@@ -66,9 +71,9 @@ function renderChoices(s) {
   let chosen = /** @type {HTMLInputElement | null} */ (list.querySelector(':checked'))?.value;
   if (!chosen)
     try {
-      chosen = localStorage.getItem(chairKey);
+      chosen = localStorage.getItem(chairKey) ?? undefined;
     } catch {}
-  if (!options.some((c) => c.id === chosen)) chosen = s.mode === 'shared' ? 'any' : null;
+  if (!options.some((c) => c.id === chosen)) chosen = s.mode === 'shared' ? 'any' : undefined;
   list.replaceChildren(
     ...options.map((c) => {
       const label = element('label', null, 'chair-choice'),
@@ -79,7 +84,11 @@ function renderChoices(s) {
       radio.required = true;
       radio.checked = c.id === chosen;
       const caption = element('span'),
-        status = { libre: 'Libre ahora', ocupado: 'Ocupado', pausa: 'En pausa' }[c.state];
+        status = /** @type {Record<string, string | undefined>} */ ({
+          libre: 'Libre ahora',
+          ocupado: 'Ocupado',
+          pausa: 'En pausa',
+        })[c.state];
       caption.append(element('strong', c.name));
       if (c.specialty) caption.append(element('small', c.specialty));
       if (status) caption.append(element('small', status, 'choice-state'));
@@ -89,6 +98,7 @@ function renderChoices(s) {
     }),
   );
 }
+/** @param {import('./types.js').PublicView} s */
 function publicRender(s) {
   publicState = s;
   previousPublic = publicStamp(s);
@@ -117,6 +127,7 @@ function publicRender(s) {
   maps.hidden = !s.mapsUrl;
   if (s.mapsUrl) maps.href = s.mapsUrl;
   else maps.removeAttribute('href');
+  /** @type {Record<string, string | undefined>} */
   const labels = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
   $('publicPayments').replaceChildren(
     ...(s.payments || [])
@@ -145,10 +156,10 @@ function publicRender(s) {
   bookingOptions($form('join'), s);
   renderChoices(s);
   $('own').hidden = !s.own;
-  for (const [id, value] of [
+  for (const [id, value] of /** @type {[string, string | undefined][]} */ ([
     ['ownNote', s.own?.note],
     ['ownPromo', s.own?.firstVisitMessage],
-  ]) {
+  ])) {
     $(id).hidden = !value;
     msg(id, value || '');
   }
@@ -156,7 +167,10 @@ function publicRender(s) {
     msg(
       'ownText',
       s.own.status === 'waiting'
-        ? 'Esperando · Posición ' + s.own.position + ' · ' + waitLabel(s.own.range)
+        ? 'Esperando · Posición ' +
+            s.own.position +
+            ' · ' +
+            waitLabel(/** @type {[number, number]} */ (s.own.range))
         : s.own.status === 'called'
           ? s.chairs.length > 1 && s.own.barber
             ? '¡Te toca con ' + s.own.barber + '! Pasa por favor.'
@@ -179,7 +193,7 @@ function publicRender(s) {
       JSON.stringify(choices.map((c) => [c.value, c.text]))
     ) {
       select.replaceChildren(...choices);
-      select.value = choices.some((c) => c.value === selected) ? selected : s.own.chairId || 'any';
+      select.value = choices.some((c) => c.value === selected) ? selected : s.own?.chairId || 'any';
     }
   }
   if (s.own && token)
@@ -194,6 +208,7 @@ function publicRender(s) {
       '?text=' +
       encodeURIComponent('Hola, vi la fila de la barbería. ¿Puedo pasar?');
 }
+/** @param {import('./types.js').PublicView} s */
 const publicStamp = (s) =>
   JSON.stringify([s.revision, s.open, s.range, s.own, s.chairs, s.anyRange]);
 async function refreshPublic() {
@@ -217,6 +232,7 @@ async function refreshPublic() {
     queueSaves.endPoll(task);
   }
 }
+/** @param {Record<string, any> & { action: string }} data Acción y campos para la API. */
 async function publicChange(data) {
   const done = queueSaves.beginSave();
   if (!done) return;
@@ -256,7 +272,7 @@ export function startReset() {
   url.hash = '';
   history.replaceState(null, '', url);
   const form = $form('resetForm'),
-    submit = form.querySelector('button');
+    submit = /** @type {HTMLButtonElement} */ (form.querySelector('button'));
   if (!/^[a-f0-9]{64}$/.test(code || '')) {
     form.hidden = true;
     msg('resetStatus', 'Pídele al operador un enlace nuevo.');
@@ -282,7 +298,7 @@ export function startClient() {
   const url = new URL(location.href),
     personal = url.searchParams.get('t');
   if (/^[a-f0-9]{64}$/.test(personal || '')) {
-    token = personal;
+    token = /** @type {string} */ (personal);
     localStorage.setItem(tokenKey, token);
     url.searchParams.delete('t');
     history.replaceState(null, '', url);
@@ -321,7 +337,7 @@ export function startClient() {
     publicChange({
       action: 'reassign',
       chairId: /** @type {import('./shared.js').Form} */ (e.currentTarget).elements.chairId.value,
-      revision: publicState.revision,
+      revision: publicState?.revision,
     });
   };
   $('leave').onclick = () => publicChange({ action: 'leave' });

@@ -27,15 +27,31 @@ const localDay = new Intl.DateTimeFormat('es-DO', {
 const gate = saves($('admin'), 'saving');
 let wizardStep = 1,
   wizardBusy = false;
-let state,
+/**
+ * qrcode-generator, que se carga bajo demanda desde /assets/qrcode.js.
+ * @typedef {(type: number, level: string) => {
+ *   addData(text: string): void,
+ *   make(): void,
+ *   getModuleCount(): number,
+ *   isDark(row: number, col: number): boolean,
+ * }} QrFactory
+ */
+/** Estado del panel. Se asigna al entrar, antes de que se use. */
+let state = /** @type {import('./types.js').AdminView} */ (/** @type {unknown} */ (undefined)),
   selected = 'fila',
+  /** @type {string | undefined} */
   settingsSnapshot,
   settingsDirty = false,
+  /** @type {Promise<void> | null | undefined} */
   qrPromise,
+  /** @type {string | undefined} */
   qrSlug;
-let audio,
+let /** @type {AudioContext | undefined} */ audio,
   unread = 0,
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
   noticeTimer;
+const qrLibrary = () =>
+  /** @type {{ qrcode?: QrFactory }} */ (/** @type {unknown} */ (globalThis)).qrcode;
 const soundKey = 'turno-new-turn-sound';
 function soundEnabled() {
   try {
@@ -46,7 +62,10 @@ function soundEnabled() {
 }
 function unlockAudio() {
   if (!soundEnabled()) return;
-  const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
+  // Safari antiguo solo trae la versión con prefijo.
+  const Context = /** @type {typeof AudioContext | undefined} */ (
+    globalThis.AudioContext || /** @type {any} */ (globalThis).webkitAudioContext
+  );
   if (!Context) return;
   try {
     audio ??= new Context();
@@ -57,6 +76,7 @@ function updateTitle() {
   if (selected === 'fila' && !document.hidden) unread = 0;
   document.title = unread ? '(' + unread + ') Turno Listo' : 'Turno Listo';
 }
+/** @param {{ name: string }[]} added */
 function announceTurns(added) {
   if (!added.length) return;
   unread += added.length;
@@ -83,12 +103,21 @@ function announceTurns(added) {
   tone.start();
   tone.stop(audio.currentTime + 0.15);
 }
+/** @param {number | null | undefined} value */
 const currency = (value) => 'RD$ ' + rd.format(value ?? 0);
+/** @param {string} url */
 const shareUrl = (url) =>
   'https://wa.me/?text=' + encodeURIComponent('Anótate en la fila de la barbería: ' + url);
+/** @param {string} slug */
 const customerUrl = (slug) => new URL('/b/' + slug, location.origin).href;
+/**
+ * @param {import('./types.js').AdminView} s
+ * @param {string} id
+ */
 const serviceName = (s, id) => s.services.find((service) => service.id === id)?.name || 'Servicio';
+/** @param {import('./types.js').Chair} chair */
 const paused = (chair) => Number(chair.pausedUntil) > Date.now();
+/** @param {import('./types.js').AdminView} s */
 const hasPrices = (s) => s.services.some((v) => v.price != null);
 const dismissKey = () => 'turno-qr-dismissed:' + state.slug;
 
@@ -116,9 +145,12 @@ function setupTabs() {
   };
   $('panelTabs').onkeydown = (event) => {
     const index = tabs.indexOf(selected);
-    const move = { ArrowLeft: (index + 3) % 4, ArrowRight: (index + 1) % 4, Home: 0, End: 3 }[
-      event.key
-    ];
+    const move = /** @type {Record<string, number | undefined>} */ ({
+      ArrowLeft: (index + 3) % 4,
+      ArrowRight: (index + 1) % 4,
+      Home: 0,
+      End: 3,
+    })[event.key];
     if (move === undefined) return;
     event.preventDefault();
     location.hash = tabs[move];
@@ -129,7 +161,7 @@ function setupTabs() {
 }
 
 function loadQr() {
-  if (globalThis.qrcode) return Promise.resolve();
+  if (qrLibrary()) return Promise.resolve();
   if (!qrPromise)
     qrPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
@@ -145,12 +177,13 @@ function loadQr() {
   return qrPromise;
 }
 
+/** @param {string} slug */
 async function renderQr(slug) {
   if (qrSlug === slug) return;
   try {
     await loadQr();
     if (qrSlug === slug) return;
-    const qr = globalThis.qrcode(0, 'M');
+    const qr = /** @type {QrFactory} */ (qrLibrary())(0, 'M');
     qr.addData(customerUrl(slug));
     qr.make();
     const canvas = $canvas('qr'),
@@ -158,7 +191,7 @@ async function renderQr(slug) {
       margin = 4,
       size = qr.getModuleCount();
     canvas.width = canvas.height = (size + 2 * margin) * pixels;
-    const ctx = canvas.getContext('2d');
+    const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#000';
@@ -176,6 +209,11 @@ async function renderQr(slug) {
   }
 }
 
+/**
+ * @param {string} label
+ * @param {string} url
+ * @param {boolean} [primary]
+ */
 function shareLink(label, url, primary = false) {
   const link = element('a', label, primary ? 'btn' : 'btn secondary');
   link.href = url;
@@ -188,12 +226,17 @@ function markQr() {
   if (state && !state.qrShared) void change('qr-shared');
 }
 
+/**
+ * @param {string} label
+ * @param {string | number} value
+ */
 function tile(label, value) {
   const node = element('div', null, 'metric-tile');
   node.append(element('span', label), element('strong', value));
   return node;
 }
 
+/** @param {import('./types.js').AdminView} s */
 function renderMetrics(s) {
   const stats = s.stats;
   const wait = stats.todayWait == null ? '—' : stats.todayWait + ' min';
@@ -207,6 +250,13 @@ function renderMetrics(s) {
     todays = s.history.filter((entry) => localDay.format(entry.at) === today);
   const todayNoShows = todays.filter((entry) => entry.outcome === 'no-show').length;
   const todayExits = todays.filter((entry) => entry.outcome === 'left').length;
+  /**
+   * @param {string} label
+   * @param {number} served
+   * @param {number | null} amount
+   * @param {number} noShows
+   * @param {number} exits
+   */
   function period(label, served, amount, noShows, exits) {
     const card = element('section', null, 'card'),
       tiles = element('div', null, 'stats-tiles');
@@ -265,6 +315,7 @@ function renderMetrics(s) {
   $link('statsWa').href = 'https://wa.me/?text=' + encodeURIComponent(stats.message);
 }
 
+/** @param {import('./types.js').AdminView} s */
 function newBadge(s) {
   return element(
     'span',
@@ -272,6 +323,7 @@ function newBadge(s) {
     'queue-badge assigned',
   );
 }
+/** @param {import('./types.js').AdminView} s */
 function renderChairs(s) {
   $('chairs').replaceChildren(
     ...s.chairs.map((chair) => {
@@ -297,7 +349,7 @@ function renderChairs(s) {
         const actions = element('div', null, 'actions pause-actions');
         if (paused(chair)) {
           const timer = element('p', null, 'chair-timer');
-          timer.dataset.pausedUntil = chair.pausedUntil;
+          timer.dataset.pausedUntil = String(chair.pausedUntil);
           card.append(timer);
           actions.append(button('Volver ya', () => change('resume', { chairId: chair.id }), true));
         } else {
@@ -319,8 +371,8 @@ function renderChairs(s) {
       const timing = element('div', null, 'chair-meta');
       timing.append(element('span', serviceName(s, t.serviceId), 'quiet'));
       const timer = element('p', null, 'chair-timer');
-      if (t.started) timer.dataset.started = t.started;
-      else timer.dataset.deadline = t.deadline;
+      if (t.started) timer.dataset.started = String(t.started);
+      else timer.dataset.deadline = String(t.deadline);
       const fields = { id: t.id, chairId: chair.id },
         actions = element('div', null, 'actions');
       if (t.started) {
@@ -363,6 +415,7 @@ function renderChairs(s) {
   refreshTimers();
 }
 
+/** @param {import('./types.js').AdminView} s */
 function renderQueue(s) {
   msg('queueHeading', 'En espera (' + s.queue.length + ')');
   const rows = s.queue.map((t, i) => {
@@ -387,6 +440,7 @@ function renderQueue(s) {
     const remove = button('Quitar', () => change('remove', { id: t.id }), true);
     remove.setAttribute('aria-label', 'Quitar a ' + t.name);
     const controls = element('div', null, 'queue-actions');
+    /** @param {'up' | 'down' | 'first'} direction */
     const move = (direction) =>
       change('reorder', { id: t.id, direction, revision: state.revision });
     const up = button('Subir', () => move('up'), true),
@@ -461,6 +515,7 @@ function renderQueue(s) {
   $('noticeCard').hidden = !s.notices.length;
 }
 
+/** @param {import('./types.js').AdminView} s */
 function render(s) {
   state = s;
   for (const id of ['accessHeading', 'login', 'registerCard', 'forgot']) $(id).hidden = true;
@@ -514,15 +569,27 @@ function refreshTimers() {
   }
 }
 
+/**
+ * @param {string} label
+ * @param {string | number | null | undefined} value
+ * @param {string} [type]
+ * @param {boolean} [required]
+ */
 function input(label, value, type = 'text', required = true) {
   const field = document.createElement('input');
   field.type = type;
-  field.value = value ?? '';
+  field.value = String(value ?? '');
   field.required = required;
   field.setAttribute('aria-label', label);
   return field;
 }
 
+/**
+ * @param {string} className
+ * @param {string | undefined} id
+ * @param {string} label
+ * @returns {[HTMLDivElement, HTMLButtonElement]}
+ */
 function removableRow(className, id, label) {
   const row = element('div', null, className);
   row.dataset.id = id || '';
@@ -539,6 +606,7 @@ function removableRow(className, id, label) {
   return [row, remove];
 }
 
+/** @param {Partial<import('./types.js').Chair>} [chair] */
 function addChair(chair = {}) {
   const [row, remove] = removableRow('chair-editor', chair.id, 'Quitar barbero');
   const name = input('Nombre del barbero', chair.name),
@@ -550,6 +618,7 @@ function addChair(chair = {}) {
   $('chairSettings').append(row);
 }
 
+/** @param {Partial<import('./types.js').Service>} [service] */
 function addService(service = {}) {
   const [row, remove] = removableRow('service-editor', service.id, 'Quitar servicio');
   const name = input('Nombre del servicio', service.name),
@@ -624,6 +693,7 @@ function updateDirty() {
   msg('settingsStatus');
 }
 
+/** @param {import('./types.js').AdminView} s */
 function fillSettings(s) {
   const form = $form('settings'),
     f = form.elements;
@@ -662,6 +732,7 @@ function fillSettings(s) {
   updateDirty();
 }
 
+/** @param {boolean} intoWizard */
 function moveWizardEditors(intoWizard) {
   const container = $('wizardServices');
   const list = $('serviceSettings'),
@@ -696,12 +767,14 @@ function showWizard() {
   }
 }
 
+/** @param {boolean} skip */
 async function advanceWizard(skip) {
   if (wizardBusy) return;
   wizardBusy = true;
   msg('wizardError');
   try {
     if (wizardStep === 2) moveWizardEditors(false);
+    /** @type {ReturnType<typeof settingsPayload> & { onboarded?: boolean }} */
     const payload = settingsPayload();
     if (wizardStep === 1 && !skip) {
       payload.name = $input('wizardName').value;
@@ -732,6 +805,7 @@ async function refreshAdmin() {
   const task = gate.beginPoll();
   if (!task) return;
   try {
+    /** @type {import('./types.js').AdminView} */
     const s = await api(adminPath, undefined, task.signal);
     if (
       !task.signal.aborted &&
@@ -763,6 +837,12 @@ async function enter() {
   }
 }
 
+/**
+ * Envía una acción del panel y vuelve a pintar con el estado que responde el servidor.
+ * @param {string} action
+ * @param {Record<string, unknown>} [fields]
+ * @returns {Promise<boolean>} Si se guardó.
+ */
 async function change(action, fields = {}) {
   const done = gate.beginSave();
   if (!done) return false;
@@ -778,6 +858,11 @@ async function change(action, fields = {}) {
   }
 }
 
+/**
+ * @param {string} value
+ * @param {string} status Id del elemento que muestra el resultado.
+ * @param {() => void} [onCopy]
+ */
 async function copy(value, status, onCopy) {
   try {
     await navigator.clipboard.writeText(value);
@@ -789,11 +874,13 @@ async function copy(value, status, onCopy) {
 }
 
 function setupInstall() {
+  /** Evento de Chrome que permite mostrar el diálogo de instalación cuando el usuario quiera. */
+  /** @type {(Event & { prompt(): Promise<unknown> }) | null | undefined} */
   let installPrompt;
   const button = $('installApp');
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
-    installPrompt = event;
+    installPrompt = /** @type {Event & { prompt(): Promise<unknown> }} */ (event);
     button.hidden = false;
   });
   window.addEventListener('appinstalled', () => {
