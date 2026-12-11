@@ -18,6 +18,7 @@ import {
 } from './queue.mjs';
 import { updateSettings } from './settings.mjs';
 
+/** @typedef {(s: import('./types.js').Shop, input: import('./types.js').ActionInput, ctx: import('./types.js').ActionContext) => Response | void} Action */
 const changedQueue = () => fail('La fila cambió. Intenta de nuevo.', 409);
 const notWaiting = () => fail('Ese turno ya no está en espera.', 409);
 
@@ -140,8 +141,13 @@ function reorder(s, input, ctx) {
   if (input.revision !== ctx.revision) return changedQueue();
   const from = s.queue.findIndex((t) => t.id === input.id);
   if (from < 0) return notWaiting();
-  const destination = { up: from - 1, down: from + 1, first: 0 }[input.direction];
+  const destination = /** @type {Record<string, number | undefined>} */ ({
+    up: from - 1,
+    down: from + 1,
+    first: 0,
+  })[input.direction];
   if (
+    destination === undefined ||
     !Number.isInteger(destination) ||
     destination === from ||
     destination < 0 ||
@@ -228,7 +234,9 @@ function noticeDone(s, input) {
   if (n) n.status = 'sent';
 }
 
+/** @type {Record<string, Action>} */
 const publicActions = { join, reassign, leave, erase };
+/** @type {Record<string, Action>} */
 const adminActions = {
   add: join,
   reassign,

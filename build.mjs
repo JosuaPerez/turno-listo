@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { Script } from 'node:vm';
 
 const html = JSON.stringify(readFileSync('index.html', 'utf8'));
+/** @type {(type: string, path: string) => [string, string]} */
 const asset = (type, path) => [type, readFileSync(path, 'utf8')];
 const assets = JSON.stringify({
   '/manifest.webmanifest': asset('application/manifest+json', 'manifest.webmanifest'),
@@ -49,6 +50,7 @@ const modules = [
   'api',
 ];
 const identifiers = /^[A-Za-z_$][\w$]*$/;
+/** @param {string} list */
 function names(list) {
   const result = list.split(',').map((v) => v.trim());
   if (result.length > 1 && result.at(-1) === '') result.pop(); // coma final de Prettier
@@ -56,14 +58,23 @@ function names(list) {
     throw Error('Lista de nombres inválida: ' + list);
   return result;
 }
+/**
+ * Une los módulos del servidor en un solo archivo para el Worker, en el orden dado.
+ * @param {string[]} namesInOrder
+ * @param {(module: string) => string} read
+ */
 export function bundle(namesInOrder, read) {
+  /** @type {Map<string, Set<string>>} */
   const known = new Map();
   return namesInOrder
     .map((module) => {
       if (!/^[a-z][a-z0-9-]*$/.test(module) || known.has(module))
         throw Error('Nombre de módulo inválido: ' + module);
+      /** @type {Set<string>} */
       const exported = new Set(),
+        /** @type {string[]} */
         code = [];
+      /** @param {string} name */
       const addExport = (name) => {
         if (exported.has(name)) throw Error('Exportación duplicada en ' + module + ': ' + name);
         exported.add(name);
@@ -71,7 +82,8 @@ export function bundle(namesInOrder, read) {
       // Prettier parte las listas largas de import/export en varias líneas: se juntan en una.
       const source = read(module).replace(
         /^(import|export) \{([^}]*)\}/gm,
-        (_, keyword, list) => keyword + ' {' + list.replace(/\s+/g, ' ') + '}',
+        (_, /** @type {string} */ keyword, /** @type {string} */ list) =>
+          keyword + ' {' + list.replace(/\s+/g, ' ') + '}',
       );
       for (const line of source.split(/\r?\n/)) {
         if (line.startsWith('import ')) {
@@ -79,7 +91,7 @@ export function bundle(namesInOrder, read) {
           if (!match || !known.has(match[2]))
             throw Error('Importación no compatible o fuera de orden en ' + module + ': ' + line);
           const imports = names(match[1]);
-          if (imports.some((name) => !known.get(match[2]).has(name)))
+          if (imports.some((name) => !known.get(match[2])?.has(name)))
             throw Error('Importación sin exportación en ' + module + ': ' + line);
           code.push('const {' + imports.join(',') + '}=__' + match[2].replaceAll('-', '_') + ';');
         } else if (line.startsWith('export ')) {

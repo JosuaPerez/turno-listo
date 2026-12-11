@@ -1,14 +1,24 @@
 import { clean, fail, json } from './http.mjs';
 import { newShop } from './shop.mjs';
 const encoder = new TextEncoder();
+/** @type {(bytes: ArrayBuffer | Uint8Array) => string} */
 const hex = (bytes) =>
   Array.from(new Uint8Array(bytes), (v) => v.toString(16).padStart(2, '0')).join('');
+/** @type {(length: number) => Uint8Array} */
 const bytes = (length) => crypto.getRandomValues(new Uint8Array(length));
-const fromHex = (value) => Uint8Array.from(value.match(/../g).map((v) => parseInt(v, 16)));
+/** @type {(value: string) => Uint8Array<ArrayBuffer>} */
+const fromHex = (value) =>
+  Uint8Array.from(/** @type {RegExpMatchArray} */ (value.match(/../g)).map((v) => parseInt(v, 16)));
+/** @type {(value: string) => Promise<string>} */
 export const digest = async (value) =>
   hex(await crypto.subtle.digest('SHA-256', encoder.encode(value)));
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * @param {string} password
+ * @param {string} salt
+ * @param {string} [pepper]
+ */
 async function passwordHash(password, salt, pepper = '') {
   /** @type {BufferSource} */
   let material = encoder.encode(password);
@@ -36,10 +46,19 @@ async function passwordHash(password, salt, pepper = '') {
     ),
   );
 }
+/**
+ * @param {string} password
+ * @param {string} [pepper]
+ */
 export async function makePassword(password, pepper = '') {
   const salt = hex(bytes(16));
   return (pepper ? 'v2:' : '') + salt + ':' + (await passwordHash(password, salt, pepper));
 }
+/**
+ * @param {string} password
+ * @param {string | undefined} stored
+ * @param {string} [pepper]
+ */
 export async function verifyPassword(password, stored, pepper = '') {
   const versioned = stored?.startsWith('v2:') ?? Boolean(pepper);
   if (versioned && !pepper) return false;
@@ -52,6 +71,11 @@ export async function verifyPassword(password, stored, pepper = '') {
   return Boolean(stored) && diff === 0;
 }
 const sessionLife = 60 * 60 * 24 * 7;
+/**
+ * @param {string} token
+ * @param {number} maxAge
+ * @param {boolean} secure
+ */
 function sessionCookie(token, maxAge, secure) {
   return (
     'turno_session=' +
@@ -61,6 +85,7 @@ function sessionCookie(token, maxAge, secure) {
     (secure ? '; Secure' : '')
   );
 }
+/** @param {Request} request */
 export function readSession(request) {
   return (
     (request.headers.get('Cookie') || '').match(
@@ -68,17 +93,27 @@ export function readSession(request) {
     )?.[1] || ''
   );
 }
+/** @param {Request} request */
 export function readBearer(request) {
   return (request.headers.get('Authorization') || '').match(/^Bearer ([a-f0-9]{64})$/i)?.[1] || '';
 }
+/** @param {Request} request */
 function sessionToken(request) {
   // An explicit Authorization header takes precedence, even if invalid.
   return request.headers.has('Authorization') ? readBearer(request) : readSession(request);
 }
+/**
+ * @param {Request} request
+ * @param {import('./types.js').Repository} repo
+ */
 export async function getAccount(request, repo) {
   const token = sessionToken(request);
   return token ? repo.session(await digest(token), Date.now()) : null;
 }
+/**
+ * @param {Request} request
+ * @returns {Promise<import('./types.js').ActionInput | null>}
+ */
 export async function parseBody(request) {
   const reader = request.body?.getReader();
   if (!reader) return null;
@@ -102,6 +137,15 @@ export async function parseBody(request) {
     return null;
   }
 }
+/**
+ * @param {import('./types.js').Repository} repo
+ * @param {import('./types.js').Env} env
+ * @param {Request} request
+ * @param {string} scope
+ * @param {number} limit
+ * @param {number} period Duración de la ventana en ms.
+ * @param {string} ip
+ */
 export async function allowed(repo, env, request, scope, limit, period, ip) {
   const bucket = Math.floor(Date.now() / period);
   const id = await digest(
@@ -132,6 +176,13 @@ export async function operatorAuthorized(request, env) {
   if (!header.startsWith('Bearer ')) return false;
   return secretMatches(header.slice('Bearer '.length), env.TURNO_MAINTENANCE_KEY);
 }
+/**
+ * @param {Request} request
+ * @param {import('./types.js').Repository} repo
+ * @param {import('./types.js').Env} env
+ * @param {string} ip
+ * @param {string} path 'login', 'register' o 'logout'.
+ */
 export async function authRoute(request, repo, env, ip, path) {
   if (request.method !== 'POST') return fail('Método inválido.', 405);
   if (path === 'register' && env.TURNO_RUNTIME === 'worker' && !env.TURNO_INVITE)
@@ -189,6 +240,9 @@ export async function authRoute(request, repo, env, ip, path) {
     if (!(await verifyPassword(password, account?.password_hash, env.TURNO_PASSWORD_PEPPER)))
       return fail('Correo o contraseña incorrectos.', 401);
   }
+  // verifyPassword ya devolvió false sin cuenta; esto solo se lo explica a TypeScript.
+  // Va después del hash a propósito, para no revelar por el tiempo si el correo existe.
+  if (!account) return fail('Correo o contraseña incorrectos.', 401);
   const token = hex(bytes(32));
   const expires = Date.now() + sessionLife * 1000;
   if (

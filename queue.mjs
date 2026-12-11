@@ -37,14 +37,23 @@ export const activeTickets = (s) => Object.values(s.active);
 /** @type {(s: import('./types.js').Shop) => import('./types.js').Ticket[]} */
 export const allTickets = (s) => [...s.queue, ...activeTickets(s)];
 /**
- * @template {import('./types.js').Shop | null} T
- * @param {T} s
- * @returns {T}
+ * @overload
+ * @param {import('./types.js').Shop} s
+ * @returns {import('./types.js').Shop}
+ */
+/**
+ * @overload
+ * @param {import('./types.js').Shop | null} s
+ * @returns {import('./types.js').Shop | null}
+ */
+/**
+ * Pasa el formato anterior a varios sillones (`current`) al formato actual (`active`).
+ * @param {import('./types.js').Shop | null} s
  */
 export function normalize(s) {
   if (!s) return null;
   if (s.current) {
-    s.active[firstChair.id] ??= s.current;
+    s.active[firstChair.id] ??= /** @type {import('./types.js').ActiveTicket} */ (s.current);
     s.current = null;
   }
   return s;
@@ -82,7 +91,7 @@ export function pruneNotices(s) {
 /**
  * @param {import('./types.js').Shop} s
  * @param {import('./types.js').QueueEvent['outcome']} outcome
- * @param {string | null} chairId
+ * @param {string | null | undefined} chairId
  */
 export function queueEvent(s, outcome, chairId) {
   s.events = [...(s.events || []), { outcome, chairId, at: Date.now() }].slice(-300);

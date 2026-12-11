@@ -1,9 +1,21 @@
 import { initial } from './shop.mjs';
+/** @param {import('./types.js').Database} db */
 export function repository(db) {
+  /** @type {(sql: string, ...params: unknown[]) => import('./types.js').BoundStatement} */
   const stmt = (sql, ...params) => db.prepare(sql).bind(...params);
   return {
+    /** @param {string} slug */
     shopExists: (slug) => stmt('SELECT 1 FROM shops WHERE slug=?', slug).first(),
-    account: (email) => stmt('SELECT slug, password_hash FROM shops WHERE email=?', email).first(),
+    /**
+     * @param {string} email
+     * @returns {Promise<{ slug: string, password_hash: string } | null>}
+     */
+    account: async (email) =>
+      stmt('SELECT slug, password_hash FROM shops WHERE email=?', email).first(),
+    /**
+     * @param {{ slug: string, email: string, hash: string }} account
+     * @param {import('./types.js').Shop} shop
+     */
     async createAccount(account, shop) {
       const result = await stmt(
         'INSERT OR IGNORE INTO shops(slug,email,password_hash,data,revision) VALUES(?,?,?,?,0)',
@@ -14,6 +26,12 @@ export function repository(db) {
       ).run();
       return result.meta.changes === 1;
     },
+    /**
+     * @param {string} hash
+     * @param {string} slug
+     * @param {number} expires
+     * @param {string} passwordHash
+     */
     async createSession(hash, slug, expires, passwordHash) {
       const result = await stmt(
         'INSERT INTO sessions(hash,slug,expires) SELECT ?,slug,? FROM shops WHERE slug=? AND password_hash=?',
@@ -24,6 +42,11 @@ export function repository(db) {
       ).run();
       return result.meta.changes === 1;
     },
+    /**
+     * @param {string} hash
+     * @param {string} slug
+     * @param {number} expires
+     */
     createReset: (hash, slug, expires) =>
       stmt(
         'INSERT INTO password_resets(hash,slug,expires) VALUES(?,?,?)',
@@ -31,8 +54,17 @@ export function repository(db) {
         slug,
         expires,
       ).run(),
+    /**
+     * @param {string} hash
+     * @param {number} now
+     */
     resetActive: (hash, now) =>
       stmt('SELECT 1 FROM password_resets WHERE hash=? AND expires>?', hash, now).first(),
+    /**
+     * @param {string} hash
+     * @param {string} passwordHash
+     * @param {number} now
+     */
     async consumeReset(hash, passwordHash, now) {
       const valid = '(SELECT slug FROM password_resets WHERE hash=? AND expires>?)';
       const [update] = await db.batch([
@@ -42,9 +74,20 @@ export function repository(db) {
       ]);
       return update.meta.changes === 1;
     },
-    session: (hash, now) =>
+    /**
+     * @param {string} hash
+     * @param {number} now
+     * @returns {Promise<{ slug: string } | null>}
+     */
+    session: async (hash, now) =>
       stmt('SELECT slug FROM sessions WHERE hash=? AND expires>?', hash, now).first(),
+    /** @param {string} hash */
     deleteSession: (hash) => stmt('DELETE FROM sessions WHERE hash=?', hash).run(),
+    /**
+     * @param {string} bucket
+     * @param {number} expires
+     * @returns {Promise<number>}
+     */
     async rate(bucket, expires) {
       return (
         await stmt(
@@ -59,11 +102,16 @@ export function repository(db) {
       await stmt('DELETE FROM sessions WHERE expires<=?', now).run();
       await stmt('DELETE FROM password_resets WHERE expires<=?', now).run();
     },
+    /** @returns {Promise<string[]>} */
     async shops() {
       return (await db.prepare('SELECT slug FROM shops ORDER BY slug').bind().all()).results.map(
         (row) => row.slug,
       );
     },
+    /**
+     * @param {string} slug
+     * @returns {import('./types.js').ShopStore}
+     */
     shop(slug) {
       return {
         async read() {

@@ -7,7 +7,7 @@
     "lib": ["es2023", "webworker"],
     "types": [],
     "skipLibCheck": true,
-    "strict": false
+    "strict": true
   },
   "include": ["sw.js"]
 }

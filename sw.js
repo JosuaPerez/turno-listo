@@ -11,6 +11,7 @@ const SHELL = [
   '/offline.html',
 ];
 const allowed = new Set([...SHELL, '/assets/client.js', '/assets/qrcode.js']);
+/** @param {Request} request */
 const sensitive = (request) => {
   const url = new URL(request.url);
   return (
@@ -21,6 +22,7 @@ const sensitive = (request) => {
     request.headers.has('X-Turno-Token')
   );
 };
+/** @param {Response} response */
 const cacheable = (response) =>
   response.ok &&
   !response.redirected &&

@@ -3,6 +3,10 @@ import { NotificationProvider, dispatchNotices } from './notifications.mjs';
 import { logEvent } from './log.mjs';
 import { normalize, expirePersonal, resolveNoShow, refreshNotices } from './queue.mjs';
 
+/**
+ * @param {import('./types.js').Repository} repo
+ * @param {import('./types.js').Env} env
+ */
 export async function maintain(repo, env) {
   const provider = new NotificationProvider(env);
   await repo.sweep();

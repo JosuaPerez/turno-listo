@@ -17,6 +17,7 @@ const env = {
 const repo = localRepository();
 const host = env.TURNO_HOST || '127.0.0.1',
   port = Number(env.PORT || 8787);
+/** @type {Record<string, [type: string, body: Buffer<ArrayBuffer>]>} */
 const assets = {
   '/manifest.webmanifest': [
     'application/manifest+json',
@@ -53,13 +54,17 @@ setInterval(async () => {
 }, 30000).unref();
 const server = createServer(async (req, res) => {
   let pathname = '';
+  /** @param {Response} response */
   const send = async (response) => {
     const secure = secureResponse(withApiHeaders(pathname, response));
     res.writeHead(secure.status, Object.fromEntries(secure.headers));
     res.end(Buffer.from(await secure.arrayBuffer()));
   };
   try {
-    const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
+    const url = new URL(
+      /** @type {string} */ (req.url),
+      'http://' + (req.headers.host || 'localhost'),
+    );
     pathname = url.pathname;
     if (url.pathname === '/favicon.ico')
       return await send(

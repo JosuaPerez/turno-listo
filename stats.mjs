@@ -1,7 +1,12 @@
 const weekdays = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 // Santo Domingo uses UTC−4 all year.
+/** @type {(now: number) => Date} */
 const localDate = (now) => new Date(now - 4 * 3600000);
 const timeFormat = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+/**
+ * @param {any} [v] Horario recibido del formulario.
+ * @returns {import('./types.js').Hours | null}
+ */
 export function validHours(v) {
   if (!v || v.enabled !== true)
     return { enabled: false, from: '09:00', to: '19:00', days: [1, 2, 3, 4, 5, 6] };
@@ -11,11 +16,17 @@ export function validHours(v) {
     v.from >= v.to ||
     !Array.isArray(v.days) ||
     !v.days.length ||
-    v.days.some((d) => !Number.isInteger(d) || d < 0 || d > 6)
+    v.days.some(
+      (/** @type {unknown} */ d) => !Number.isInteger(d) || Number(d) < 0 || Number(d) > 6,
+    )
   )
     return null;
   return { enabled: true, from: v.from, to: v.to, days: [...new Set(v.days)].sort() };
 }
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {number} [now]
+ */
 export function reception(s, now = Date.now()) {
   if (!s.open) return false;
   if (!s.hours.enabled) return true;
@@ -24,11 +35,18 @@ export function reception(s, now = Date.now()) {
       String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
   return s.hours.days.includes(d.getUTCDay()) && time >= s.hours.from && time < s.hours.to;
 }
+/** @param {import('./types.js').HistoryEntry[]} entries */
 function estimatedRevenue(entries) {
   const priced = entries.filter((e) => Number.isFinite(e.price));
-  return priced.length ? priced.reduce((sum, e) => sum + Math.round(e.price * 100), 0) / 100 : null;
+  return priced.length
+    ? priced.reduce((sum, e) => sum + Math.round(/** @type {number} */ (e.price) * 100), 0) / 100
+    : null;
 }
 const rd = new Intl.NumberFormat('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {number} [now]
+ */
 export function summarize(s, now = Date.now()) {
   const today = localDate(now),
     start =
@@ -49,7 +67,9 @@ export function summarize(s, now = Date.now()) {
     week_revenue = estimatedRevenue(served);
   const waits = todayEntries.filter((e) => Number.isFinite(e.waitMinutes));
   const todayWait = waits.length
-    ? Math.round(waits.reduce((sum, e) => sum + e.waitMinutes, 0) / waits.length)
+    ? Math.round(
+        waits.reduce((sum, e) => sum + /** @type {number} */ (e.waitMinutes), 0) / waits.length,
+      )
     : null;
   const services = s.services.map((service) => {
     const entries = served.filter((e) => e.serviceId === service.id);
@@ -61,6 +81,7 @@ export function summarize(s, now = Date.now()) {
         : null,
     };
   });
+  /** @type {Map<string, number>} */
   const peak = new Map();
   for (const e of served) {
     const at = localDate(e.started || e.at),

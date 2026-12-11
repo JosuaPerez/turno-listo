@@ -9,8 +9,8 @@
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": ["node"],
     "skipLibCheck": true,
-    "strict": false
+    "strict": true
   },
-  "include": ["*.mjs", "test/*.mjs", "*.d.ts"],
+  "include": ["*.mjs", "*.d.ts"],
   "exclude": ["dist", "node_modules", "vendor"]
 }

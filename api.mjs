@@ -19,16 +19,30 @@ import { runAction } from './actions.mjs';
 import { maintain, tick } from './maintenance.mjs';
 export { initial, newShop, phoneNumber, maintain, tick };
 
+/** @type {Map<string, { hits: number, until: number }>} */
 const readWindows = new Map();
 // Public reads are limited per isolate. Writes and authentication keep shared limits.
+/**
+ * @param {string} slug
+ * @param {string} ip
+ * @param {number} [now]
+ */
 function allowPublicRead(slug, ip, now = Date.now()) {
   const key = slug + '\n' + ip,
     entry = readWindows.get(key);
   if (entry && entry.until > now) return ++entry.hits <= 300;
-  if (readWindows.size >= 4096) readWindows.delete(readWindows.keys().next().value);
+  if (readWindows.size >= 4096)
+    readWindows.delete(/** @type {string} */ (readWindows.keys().next().value));
   readWindows.set(key, { hits: 1, until: now + 60000 });
   return true;
 }
+/**
+ * @param {Request} request
+ * @param {import('./types.js').Repository} repo
+ * @param {import('./types.js').Env} [env]
+ * @param {string} [ip]
+ * @param {(task: Promise<unknown>) => void} [defer] En el Worker, ctx.waitUntil: envía avisos después de responder.
+ */
 export async function route(request, repo, env = {}, ip = 'unknown', defer) {
   const url = new URL(request.url),
     pathname = apiPath(url.pathname);
@@ -41,6 +55,15 @@ export async function route(request, repo, env = {}, ip = 'unknown', defer) {
   }
   return withApiHeaders(url.pathname, response);
 }
+/**
+ * @param {Request} request
+ * @param {import('./types.js').Repository} repo
+ * @param {import('./types.js').Env} env
+ * @param {string} ip
+ * @param {((task: Promise<unknown>) => void) | undefined} defer
+ * @param {URL} url
+ * @param {string} pathname
+ */
 async function handleRoute(request, repo, env, ip, defer, url, pathname) {
   if (env.TURNO_RUNTIME === 'worker') {
     if (pathname === '/api/auth/register' && !env.TURNO_INVITE)
@@ -104,7 +127,8 @@ async function handleRoute(request, repo, env, ip, defer, url, pathname) {
           );
     if (!permitted) return fail('Demasiadas solicitudes. Intenta en un minuto.', 429);
   }
-  const store = repo.shop(account?.slug || match[1]);
+  // Sin cuenta es una ruta pública, así que `match` existe.
+  const store = repo.shop(account?.slug || /** @type {RegExpMatchArray} */ (match)[1]);
   const raw = request.headers.get('X-Turno-Token') || '';
   const token = /^[a-f0-9]{64}$/.test(raw) ? raw : '';
   if (request.method === 'GET') {
@@ -133,7 +157,7 @@ async function handleRoute(request, repo, env, ip, defer, url, pathname) {
       else await dispatchNotices(store, provider);
       return json(
         admin
-          ? adminView(await store.read(), provider)
+          ? adminView(/** @type {import('./types.js').Shop} */ (await store.read()), provider)
           : { ...publicView(s, ctx.resultToken), token: ctx.resultToken },
       );
     }
