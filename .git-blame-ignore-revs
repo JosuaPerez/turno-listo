@@ -1,0 +1,5 @@
+# Commits que solo cambian el formato. git blame los salta.
+# Configúralo una vez con: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Formatea el código con Prettier y lo revisa en CI
+66a77fc0a15bc615ec2f43d1c01da6b6924138f6
