@@ -20,7 +20,7 @@ try {
     const side = maskable ? Math.floor(size * 0.56) : size;
     await page.setContent(
       '<body style="margin:0;display:grid;place-items:center;height:100vh;background:' +
-        (maskable ? '#171915' : 'transparent') +
+        (maskable ? '#13213a' : 'transparent') +
         '"><img width="' +
         side +
         '" height="' +
