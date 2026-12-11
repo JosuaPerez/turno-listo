@@ -1,0 +1,16 @@
+# Despliegue de demostración en Cloudflare Workers (cuenta propia).
+# Construye primero con `node build.mjs`; el Worker queda en dist/server/index.js.
+name = "turno-listo"
+main = "dist/server/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "turno-listo"
+database_id = "a268cf2b-d6b0-4fd5-af4a-e98af2117d7a"
+migrations_dir = "drizzle"
+
+# Limpieza de filas y avisos aunque nadie tenga la app abierta.
+[triggers]
+crons = ["* * * * *"]
