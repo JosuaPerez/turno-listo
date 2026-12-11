@@ -9,6 +9,7 @@ import { secureResponse } from './security.mjs';
 import { localRepository } from './local-db.mjs';
 import { logEvent } from './log.mjs';
 const root = fileURLToPath(new URL('.', import.meta.url));
+/** @type {Record<string, string | undefined>} */
 const env = {
   ...process.env,
   TURNO_RATE_SALT: process.env.TURNO_RATE_SALT || randomBytes(24).toString('hex'),
@@ -103,7 +104,7 @@ const server = createServer(async (req, res) => {
     const response = await route(
       new Request(url, {
         method: req.method,
-        headers: req.headers,
+        headers: /** @type {Record<string, string>} */ (req.headers),
         body: size ? Buffer.concat(chunks) : undefined,
       }),
       repo,
@@ -116,5 +117,9 @@ const server = createServer(async (req, res) => {
     if (!res.headersSent) await send(new Response('Error interno.', { status: 500 }));
   }
 }).listen(port, host, () => {
-  console.log('Crea tu barbería en http://localhost:' + server.address().port + '/barbero');
+  console.log(
+    'Crea tu barbería en http://localhost:' +
+      /** @type {import('node:net').AddressInfo} */ (server.address()).port +
+      '/barbero',
+  );
 });

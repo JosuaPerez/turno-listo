@@ -43,6 +43,7 @@ async function startBrowser(t) {
 
 async function startServer(t) {
   const dir = await mkdtemp(join(tmpdir(), 'turno-browser-'));
+  /** @type {Record<string, string | undefined>} */
   const env = {
     ...process.env,
     PORT: '0',
@@ -388,7 +389,7 @@ test(
     await barber.locator('#accountSection summary').click();
     await barber.evaluate(() => {
       const install = new Event('beforeinstallprompt', { cancelable: true });
-      install.prompt = async () => {};
+      /** @type {any} */ (install).prompt = async () => {};
       window.dispatchEvent(install);
     });
     assert.equal(await barber.locator('#installApp').isVisible(), true);

@@ -248,7 +248,7 @@ function renderMetrics(s) {
   $('statsWa').href = 'https://wa.me/?text=' + encodeURIComponent(stats.message);
 }
 
-function newBadge(s, t) {
+function newBadge(s) {
   return element(
     'span',
     s.firstVisitMessage ? 'NUEVO · ' + s.firstVisitMessage : 'NUEVO',
@@ -297,7 +297,7 @@ function renderChairs(s) {
         return card;
       }
       card.append(element('p', t.name || 'Cliente sin nombre', 'chair-client'));
-      if (t.firstVisit) card.append(newBadge(s, t));
+      if (t.firstVisit) card.append(newBadge(s));
       if (t.note) card.append(element('p', t.note, 'turn-note'));
       const timing = element('div', null, 'chair-meta');
       timing.append(element('span', serviceName(s, t.serviceId), 'quiet'));
@@ -361,7 +361,7 @@ function renderQueue(s) {
           'queue-badge' + (t.chairId ? ' assigned' : ''),
         ),
       );
-    if (t.firstVisit) heading.append(newBadge(s, t));
+    if (t.firstVisit) heading.append(newBadge(s));
     info.append(
       heading,
       element('small', serviceName(s, t.serviceId) + ' · ' + t.minutes + ' min'),

@@ -21,6 +21,12 @@ import { updateSettings } from './settings.mjs';
 const changedQueue = () => fail('La fila cambió. Intenta de nuevo.', 409);
 const notWaiting = () => fail('Ese turno ya no está en espera.', 409);
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @param {import('./types.js').ActionContext} ctx
+ * @returns {Response | void}
+ */
 function join(s, input, ctx) {
   const name = clean(input.name, 60),
     phone = phoneNumber(input.phone);
@@ -59,6 +65,12 @@ function join(s, input, ctx) {
   });
 }
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @param {import('./types.js').ActionContext} ctx
+ * @returns {Response | void}
+ */
 function reassign(s, input, ctx) {
   if (input.revision !== ctx.revision) return changedQueue();
   const t = s.queue.find((t) =>
@@ -71,6 +83,12 @@ function reassign(s, input, ctx) {
   queueEvent(s, 'reassign', chairId);
 }
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @param {import('./types.js').ActionContext} ctx
+ * @returns {Response | void}
+ */
 function leave(s, input, ctx) {
   const t = ctx.token && s.queue.find((v) => v.token === ctx.token);
   if (!t) return notWaiting();
@@ -80,6 +98,12 @@ function leave(s, input, ctx) {
 }
 
 // Borra los datos del cliente aunque ya lo estén atendiendo.
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @param {import('./types.js').ActionContext} ctx
+ * @returns {Response | void}
+ */
 function erase(s, input, ctx) {
   if (!ctx.token) return fail('Abre el turno desde el equipo donde te anotaste.', 403);
   const t = activeTickets(s).find((v) => v.token === ctx.token);
@@ -90,16 +114,28 @@ function erase(s, input, ctx) {
   ctx.resultToken = '';
 }
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @returns {Response | void}
+ */
 function pauseOrResume(s, input) {
   const chair = s.chairs.find((c) => c.id === input.chairId);
   if (!chair || s.active[chair.id]) return fail('El sillón no está libre.', 409);
-  if (input.action === 'pause') {
+  const kind = input.action === 'pause' ? 'pause' : 'resume';
+  if (kind === 'pause') {
     if (![5, 10, 15].includes(input.minutes)) return fail('Elige una pausa de 5, 10 o 15 minutos.');
     chair.pausedUntil = Date.now() + input.minutes * 60000;
   } else delete chair.pausedUntil;
-  queueEvent(s, input.action, chair.id);
+  queueEvent(s, kind, chair.id);
 }
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @param {import('./types.js').ActionContext} ctx
+ * @returns {Response | void}
+ */
 function reorder(s, input, ctx) {
   if (input.revision !== ctx.revision) return changedQueue();
   const from = s.queue.findIndex((t) => t.id === input.id);
@@ -117,6 +153,11 @@ function reorder(s, input, ctx) {
   queueEvent(s, 'reorder', moved.chairId);
 }
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @returns {Response | void}
+ */
 function next(s, input) {
   const chair = s.chairs.find((c) => c.id === input.chairId);
   const t = chair && nextFor(s, chair);
@@ -124,6 +165,11 @@ function next(s, input) {
   callNext(s, chair, t);
 }
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @returns {Response | void}
+ */
 function start(s, input) {
   const t = s.active[input.chairId];
   if (!t || t.id !== input.id || t.started) return fail('El turno cambió.', 409);
@@ -132,6 +178,11 @@ function start(s, input) {
   t.started = Date.now();
 }
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @returns {Response | void}
+ */
 function noShow(s, input) {
   const t = s.active[input.chairId];
   if (!t || t.id !== input.id || t.started || !['back', 'remove'].includes(input.disposition))
@@ -140,6 +191,11 @@ function noShow(s, input) {
 }
 
 // finish-next termina el corte y llama al siguiente del mismo sillón en una sola revisión.
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @returns {Response | void}
+ */
 function finish(s, input) {
   const t = s.active[input.chairId];
   if (!t || t.id !== input.id || !t.started)
@@ -152,11 +208,21 @@ function finish(s, input) {
   if (following) callNext(s, chair, following, now);
 }
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @returns {Response | void}
+ */
 function remove(s, input) {
   if (!s.queue.some((t) => t.id === input.id)) return notWaiting();
   s.queue = s.queue.filter((t) => t.id !== input.id);
 }
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @returns {Response | void}
+ */
 function noticeDone(s, input) {
   const n = s.notices.find((n) => n.id === input.id);
   if (n) n.status = 'sent';
@@ -185,6 +251,12 @@ const adminActions = {
   settings: (s, input) => updateSettings(s, input),
 };
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @param {import('./types.js').ActionContext} ctx
+ * @returns {Response | void}
+ */
 export function runAction(s, input, ctx) {
   const actions = ctx.admin ? adminActions : publicActions;
   const action =

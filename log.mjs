@@ -16,6 +16,7 @@ export function errorDetails(error) {
   return details;
 }
 export function logEvent(level, event, context = {}, error) {
+  /** @type {Record<string, unknown>} */
   const entry = { level, event, time: new Date().toISOString(), ...context };
   if (error !== undefined) entry.error = errorDetails(error);
   try {
