@@ -145,3 +145,24 @@ export interface ShopStore {
 
 /** Turno llamado o en curso: siempre tiene hora de llamada y plazo para presentarse. */
 export type ActiveTicket = Ticket & { calledAt: number; deadline: number };
+
+/** El turno propio que ve el cliente: en espera, llamado o en el sillón. */
+export interface OwnTicketView {
+  status: 'waiting' | 'called' | 'serving';
+  /** Solo en espera. */
+  position?: number;
+  /** Solo en espera. */
+  range?: [number, number];
+  /** Solo llamado o en el sillón: hasta cuándo puede presentarse. */
+  deadline?: number;
+  chairId?: string | null;
+  barber?: string;
+  firstVisit?: boolean;
+  note?: string;
+  firstVisitMessage?: string;
+}
+
+/** Lo que recibe la vista del cliente (GET /api/b/:slug/estado). */
+export type PublicView = ReturnType<typeof import('./views.mjs').publicView>;
+/** Lo que recibe el panel del barbero (GET /api/admin). */
+export type AdminView = ReturnType<typeof import('./views.mjs').adminView>;

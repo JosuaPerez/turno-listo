@@ -9,7 +9,8 @@
     "lib": ["es2023", "dom", "dom.iterable"],
     "types": [],
     "skipLibCheck": true,
-    "strict": false,
+    "strict": true,
+    "useUnknownInCatchVariables": false,
     "moduleDetection": "force"
   },
   "include": ["app.js", "admin.js", "client.js", "shared.js"]

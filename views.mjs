@@ -25,6 +25,7 @@ export function publicView(s, token) {
     range: estimate(c.id),
   }));
   const activeChair = active ? s.chairs.find((c) => s.active[c.id] === active) : null;
+  /** @type {import('./types.js').OwnTicketView | null} */
   const own = t
     ? {
         position:
