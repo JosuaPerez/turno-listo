@@ -178,6 +178,13 @@ function publicRender(s) {
           : 'En el sillón',
     );
   $('ownBarber').hidden = s.chairs.length < 2 || !s.own || s.own.status === 'called';
+  // «Voy en camino» se ofrece cuando ya falta poco: llamado, unos 15 minutos o entre los dos primeros.
+  const near =
+    s.own?.status === 'called' ||
+    (s.own?.status === 'waiting' &&
+      ((s.own.range?.[0] ?? Infinity) <= 15 || (s.own.position ?? Infinity) <= 2));
+  $('ownOnWayActions').hidden = !near || !!s.own?.onWay;
+  $('ownOnWay').hidden = !s.own?.onWay;
   if (s.own) msg('ownBarber', 'Con ' + (s.own.barber || 'el primero disponible'));
   const changeForm = $form('ownReassign');
   changeForm.hidden = s.chairs.length < 2 || s.own?.status !== 'waiting';
@@ -341,6 +348,7 @@ export function startClient() {
     });
   };
   $('leave').onclick = () => publicChange({ action: 'leave' });
+  $('onWay').onclick = () => publicChange({ action: 'on-way' });
   $('copyTicket').onclick = async () => {
     try {
       await navigator.clipboard.writeText(personalLink());

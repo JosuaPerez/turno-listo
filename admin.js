@@ -367,6 +367,7 @@ function renderChairs(s) {
       }
       card.append(element('p', t.name || 'Cliente sin nombre', 'chair-client'));
       if (t.firstVisit) card.append(newBadge(s));
+      if (!t.started && t.onWay) card.append(element('span', 'En camino', 'queue-badge'));
       if (t.note) card.append(element('p', t.note, 'turn-note'));
       const timing = element('div', null, 'chair-meta');
       timing.append(element('span', serviceName(s, t.serviceId), 'quiet'));
@@ -432,6 +433,7 @@ function renderQueue(s) {
         ),
       );
     if (t.firstVisit) heading.append(newBadge(s));
+    if (t.onWay) heading.append(element('span', 'En camino', 'queue-badge'));
     info.append(
       heading,
       element('small', serviceName(s, t.serviceId) + ' · ' + t.minutes + ' min'),
