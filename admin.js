@@ -1,4 +1,21 @@
-import { $, msg, api, values, element, button, rd, bookingOptions, saves } from './shared.js';
+import {
+  $,
+  $button,
+  $canvas,
+  $dialog,
+  $form,
+  $img,
+  $input,
+  $link,
+  msg,
+  api,
+  values,
+  element,
+  button,
+  rd,
+  bookingOptions,
+  saves,
+} from './shared.js';
 
 const adminPath = '/api/v1/agenda';
 const tabs = ['fila', 'compartir', 'estadisticas', 'ajustes'];
@@ -94,7 +111,7 @@ function selectTab() {
 
 function setupTabs() {
   $('panelTabs').onclick = (event) => {
-    const tab = event.target.closest('[role=tab]');
+    const tab = /** @type {HTMLElement} */ (event.target).closest('[role=tab]');
     if (tab) location.hash = tab.id.slice(4);
   };
   $('panelTabs').onkeydown = (event) => {
@@ -117,7 +134,7 @@ function loadQr() {
     qrPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = '/assets/qrcode.js';
-      script.onload = () => resolve();
+      script.onload = () => resolve(undefined);
       script.onerror = () => {
         script.remove();
         qrPromise = null;
@@ -136,7 +153,7 @@ async function renderQr(slug) {
     const qr = globalThis.qrcode(0, 'M');
     qr.addData(customerUrl(slug));
     qr.make();
-    const canvas = $('qr'),
+    const canvas = $canvas('qr'),
       pixels = 10,
       margin = 4,
       size = qr.getModuleCount();
@@ -149,10 +166,10 @@ async function renderQr(slug) {
       for (let c = 0; c < size; c++)
         if (qr.isDark(r, c))
           ctx.fillRect((c + margin) * pixels, (r + margin) * pixels, pixels, pixels);
-    $('download').href = canvas.toDataURL('image/png');
-    $('posterQr').src = $('download').href;
-    $('wizardQr').src = $('download').href;
-    $('download').download = slug + '-qr.png';
+    $link('download').href = canvas.toDataURL('image/png');
+    $img('posterQr').src = $link('download').href;
+    $img('wizardQr').src = $link('download').href;
+    $link('download').download = slug + '-qr.png';
     qrSlug = slug;
   } catch (error) {
     msg('shareStatus', error.message);
@@ -245,7 +262,7 @@ function renderMetrics(s) {
     card.append(element('h3', 'Por barbero'), table);
     $('stats').append(card);
   }
-  $('statsWa').href = 'https://wa.me/?text=' + encodeURIComponent(stats.message);
+  $link('statsWa').href = 'https://wa.me/?text=' + encodeURIComponent(stats.message);
 }
 
 function newBadge(s) {
@@ -428,7 +445,7 @@ function renderQueue(s) {
     rows.push(empty);
   }
   $('queue').replaceChildren(...rows);
-  bookingOptions($('add'), s);
+  bookingOptions($form('add'), s);
   $('notices').replaceChildren(
     ...s.notices.map((n) => {
       const row = element('li', null, 'notice-row'),
@@ -456,10 +473,10 @@ function render(s) {
   $('toggle').setAttribute('aria-pressed', String(s.open));
   $('toggle').classList.toggle('receiving', s.receiving);
   const url = customerUrl(s.slug);
-  $('nav').href = url;
-  $('customerLink').href = url;
+  $link('nav').href = url;
+  $link('customerLink').href = url;
   msg('customerLink', url);
-  $('shareWa').href = shareUrl(url);
+  $link('shareWa').href = shareUrl(url);
   $('qrBanner').hidden = s.qrShared || sessionStorage.getItem(dismissKey()) === 'true';
   renderMetrics(s);
   renderChairs(s);
@@ -468,7 +485,9 @@ function render(s) {
 }
 
 function refreshTimers() {
-  for (const el of document.querySelectorAll('[data-paused-until]')) {
+  for (const el of /** @type {NodeListOf<HTMLElement>} */ (
+    document.querySelectorAll('[data-paused-until]')
+  )) {
     const left = Math.max(0, Math.ceil((Number(el.dataset.pausedUntil) - Date.now()) / 1000));
     el.textContent =
       'Vuelve en ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
@@ -477,7 +496,9 @@ function refreshTimers() {
       return;
     }
   }
-  for (const el of document.querySelectorAll('[data-deadline], [data-started]')) {
+  for (const el of /** @type {NodeListOf<HTMLElement>} */ (
+    document.querySelectorAll('[data-deadline], [data-started]')
+  )) {
     const now = Date.now(),
       started = Number(el.dataset.started);
     const delta = started
@@ -535,27 +556,31 @@ function addService(service = {}) {
     time = input('Minutos del servicio', service.minutes ?? 30, 'number');
   const price = input('Precio RD$ del servicio', service.price, 'number', false);
   name.maxLength = 45;
-  time.min = 5;
-  time.max = 180;
-  price.min = 0;
-  price.max = 100000;
+  time.min = '5';
+  time.max = '180';
+  price.min = '0';
+  price.max = '100000';
   price.step = '.01';
   row.append(name, time, price, remove);
   $('serviceSettings').append(row);
 }
 
 function settingsPayload() {
-  const form = $('settings'),
+  const form = $form('settings'),
     f = form.elements;
   const { name, phone, mode, noShowMinutes, firstVisitExtra, firstVisitMessage, address, mapsUrl } =
     values(form);
-  const payments = [...form.querySelectorAll('[name=payment]:checked')].map((input) => input.value);
-  const chairs = [...$('chairSettings').children].map((row) => ({
+  const payments = [
+    .../** @type {NodeListOf<HTMLInputElement>} */ (
+      form.querySelectorAll('[name=payment]:checked')
+    ),
+  ].map((input) => input.value);
+  const chairs = /** @type {HTMLElement[]} */ ([...$('chairSettings').children]).map((row) => ({
     id: row.dataset.id,
-    name: row.children[0].value,
-    specialty: row.children[1].value,
+    name: /** @type {HTMLInputElement} */ (row.children[0]).value,
+    specialty: /** @type {HTMLInputElement} */ (row.children[1]).value,
   }));
-  const services = [...$('serviceSettings').children].map((row) => {
+  const services = /** @type {HTMLElement[]} */ ([...$('serviceSettings').children]).map((row) => {
     const [name, minutes, price] = row.querySelectorAll('input');
     return { id: row.dataset.id, name: name.value, minutes: minutes.value, price: price.value };
   });
@@ -563,7 +588,11 @@ function settingsPayload() {
     enabled: f.hoursEnabled.checked,
     from: f.hoursFrom.value,
     to: f.hoursTo.value,
-    days: [...form.querySelectorAll('input[name=day]:checked')].map((v) => Number(v.value)),
+    days: [
+      .../** @type {NodeListOf<HTMLInputElement>} */ (
+        form.querySelectorAll('input[name=day]:checked')
+      ),
+    ].map((v) => Number(v.value)),
   };
   return {
     name,
@@ -583,26 +612,28 @@ function settingsPayload() {
 }
 
 function syncSaveButton() {
-  const save = $('saveSettings');
+  const save = $button('saveSettings');
   save.hidden = selected !== 'ajustes' || !settingsDirty;
   document.body.classList.toggle('has-floating-save', !save.hidden);
 }
 
 function updateDirty() {
   settingsDirty = JSON.stringify(settingsPayload()) !== settingsSnapshot;
-  $('saveSettings').disabled = !settingsDirty;
+  $button('saveSettings').disabled = !settingsDirty;
   syncSaveButton();
   msg('settingsStatus');
 }
 
 function fillSettings(s) {
-  const form = $('settings'),
+  const form = $form('settings'),
     f = form.elements;
   f.name.value = s.name;
   f.phone.value = s.phone;
   f.address.value = s.address;
   f.mapsUrl.value = s.mapsUrl;
-  for (const input of form.querySelectorAll('[name=payment]'))
+  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (
+    form.querySelectorAll('[name=payment]')
+  ))
     input.checked = s.payments.includes(input.value);
   f.firstVisitExtra.value = s.firstVisitExtra;
   f.firstVisitMessage.value = s.firstVisitMessage;
@@ -621,7 +652,7 @@ function fillSettings(s) {
       const label = element('label', null, 'day-chip'),
         field = input(name, '', 'checkbox', false);
       field.name = 'day';
-      field.value = i;
+      field.value = String(i);
       field.checked = s.hours.days.includes(i);
       label.append(field, element('span', name[0]));
       return label;
@@ -640,10 +671,10 @@ function moveWizardEditors(intoWizard) {
 }
 
 function showWizard() {
-  const dialog = $('onboarding');
+  const dialog = $dialog('onboarding');
   if (!dialog.open) {
-    $('wizardName').value = state.name;
-    $('wizardPhone').value = state.phone;
+    $input('wizardName').value = state.name;
+    $input('wizardPhone').value = state.phone;
     dialog.showModal();
   }
   moveWizardEditors(wizardStep === 2);
@@ -655,11 +686,11 @@ function showWizard() {
   $('wizardGeneral').hidden = wizardStep !== 1;
   $('wizardServices').hidden = wizardStep !== 2;
   $('wizardShare').hidden = wizardStep !== 3;
-  $('wizardName').disabled = wizardStep !== 1;
+  $input('wizardName').disabled = wizardStep !== 1;
   msg('wizardNext', wizardStep === 3 ? 'Empezar' : 'Continuar');
   if (wizardStep === 3) {
     const link = customerUrl(state.slug);
-    $('wizardLink').href = link;
+    $link('wizardLink').href = link;
     msg('wizardLink', link);
     void renderQr(state.slug);
   }
@@ -673,8 +704,8 @@ async function advanceWizard(skip) {
     if (wizardStep === 2) moveWizardEditors(false);
     const payload = settingsPayload();
     if (wizardStep === 1 && !skip) {
-      payload.name = $('wizardName').value;
-      payload.phone = $('wizardPhone').value;
+      payload.name = $input('wizardName').value;
+      payload.phone = $input('wizardPhone').value;
     }
     if (wizardStep === 3) payload.onboarded = true;
     if (!skip || wizardStep === 3) {
@@ -686,7 +717,7 @@ async function advanceWizard(skip) {
     }
     fillSettings(state);
     if (wizardStep === 3) {
-      $('onboarding').close();
+      $dialog('onboarding').close();
       return;
     }
     wizardStep++;
@@ -724,7 +755,7 @@ async function enter() {
     const s = await api(adminPath);
     render(s);
     fillSettings(s);
-    $('login').reset();
+    $form('login').reset();
     msg('error');
     if (!s.onboarded) showWizard();
   } catch (e) {
@@ -781,7 +812,8 @@ function setupInstall() {
   const ios =
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  $('iosInstall').hidden = !ios || navigator.standalone === true;
+  $('iosInstall').hidden =
+    !ios || /** @type {Navigator & { standalone?: boolean }} */ (navigator).standalone === true;
   if ('serviceWorker' in navigator)
     void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
 }
@@ -789,12 +821,12 @@ function setupInstall() {
 export function startAdmin() {
   setupInstall();
   $('admin').hidden = false;
-  $('nav').hidden = false;
+  $link('nav').hidden = false;
   $('barberFooter').hidden = true;
   document.body.classList.add('admin-page');
   setupTabs();
   for (const id of ['login', 'register']) {
-    const form = $(id);
+    const form = $form(id);
     form.onsubmit = async (e) => {
       e.preventDefault();
       const done = gate.beginSave();
@@ -819,9 +851,9 @@ export function startAdmin() {
     sessionStorage.setItem(dismissKey(), 'true');
     $('qrBanner').hidden = true;
   };
-  $('add').onsubmit = async (e) => {
+  $form('add').onsubmit = async (e) => {
     e.preventDefault();
-    if (await change('add', values($('add')))) $('add').reset();
+    if (await change('add', values($form('add')))) $form('add').reset();
   };
   $('addChair').onclick = () => {
     addChair();
@@ -831,11 +863,11 @@ export function startAdmin() {
     addService();
     updateDirty();
   };
-  $('settings').oninput = updateDirty;
-  $('settings').onchange = updateDirty;
-  $('settings').onsubmit = async (e) => {
+  $form('settings').oninput = updateDirty;
+  $form('settings').onchange = updateDirty;
+  $form('settings').onsubmit = async (e) => {
     e.preventDefault();
-    if ($('saveSettings').disabled) return;
+    if ($button('saveSettings').disabled) return;
     if (await change('settings', settingsPayload())) {
       fillSettings(state);
       msg('settingsStatus', 'Guardado.');
@@ -856,21 +888,21 @@ export function startAdmin() {
   };
   $('printPoster').onclick = print;
   $('wizardPrint').onclick = print;
-  $('onboarding').oncancel = (e) => e.preventDefault();
+  $dialog('onboarding').oncancel = (e) => e.preventDefault();
   $('wizardForm').onsubmit = (e) => {
     e.preventDefault();
     void advanceWizard(false);
   };
   $('wizardSkip').onclick = () => advanceWizard(true);
-  $('download').onclick = markQr;
-  $('shareWa').onclick = markQr;
-  $('copyLink').onclick = () => copy($('customerLink').href, 'shareStatus', markQr);
-  $('turnSound').checked = soundEnabled();
-  $('turnSound').onchange = () => {
+  $link('download').onclick = markQr;
+  $link('shareWa').onclick = markQr;
+  $('copyLink').onclick = () => copy($link('customerLink').href, 'shareStatus', markQr);
+  $input('turnSound').checked = soundEnabled();
+  $input('turnSound').onchange = () => {
     try {
-      localStorage.setItem(soundKey, $('turnSound').checked ? 'on' : 'off');
+      localStorage.setItem(soundKey, $input('turnSound').checked ? 'on' : 'off');
     } catch {}
-    if ($('turnSound').checked) unlockAudio();
+    if ($input('turnSound').checked) unlockAudio();
   };
   document.addEventListener('click', unlockAudio);
   document.addEventListener('visibilitychange', updateTitle);

@@ -1,4 +1,16 @@
-import { $, msg, api, values, element, money, waitLabel, bookingOptions, saves } from './shared.js';
+import {
+  $,
+  $form,
+  $link,
+  msg,
+  api,
+  values,
+  element,
+  money,
+  waitLabel,
+  bookingOptions,
+  saves,
+} from './shared.js';
 
 const publicSlug = location.pathname.split('/')[2] || 'turno-listo';
 const publicPath = '/api/v1/b/' + encodeURIComponent(publicSlug);
@@ -23,7 +35,7 @@ function forgetRemembered() {
     localStorage.removeItem(chairKey);
   } catch {}
   $('rememberActions').hidden = true;
-  $('join').elements.remember.checked = false;
+  $form('join').elements.remember.checked = false;
 }
 function personalLink() {
   const url = new URL('/b/' + publicSlug, location.origin);
@@ -51,7 +63,7 @@ function renderChoices(s) {
   }
   if (signature === choiceOptions) return;
   choiceOptions = signature;
-  let chosen = list.querySelector(':checked')?.value;
+  let chosen = /** @type {HTMLInputElement | null} */ (list.querySelector(':checked'))?.value;
   if (!chosen)
     try {
       chosen = localStorage.getItem(chairKey);
@@ -101,7 +113,7 @@ function publicRender(s) {
   $('locationCard').hidden = !s.address && !s.mapsUrl && !s.payments?.length;
   $('addressText').hidden = !s.address;
   msg('addressText', s.address || '');
-  const maps = $('mapsLink');
+  const maps = $link('mapsLink');
   maps.hidden = !s.mapsUrl;
   if (s.mapsUrl) maps.href = s.mapsUrl;
   else maps.removeAttribute('href');
@@ -129,8 +141,8 @@ function publicRender(s) {
         ? 'Anótate y consulta tu posición desde aquí.'
         : 'Ahora mismo no hay nadie en la fila.',
   );
-  $('join').hidden = !s.open || !!s.own;
-  bookingOptions($('join'), s);
+  $form('join').hidden = !s.open || !!s.own;
+  bookingOptions($form('join'), s);
   renderChoices(s);
   $('own').hidden = !s.own;
   for (const [id, value] of [
@@ -153,7 +165,7 @@ function publicRender(s) {
     );
   $('ownBarber').hidden = s.chairs.length < 2 || !s.own || s.own.status === 'called';
   if (s.own) msg('ownBarber', 'Con ' + (s.own.barber || 'el primero disponible'));
-  const changeForm = $('ownReassign');
+  const changeForm = $form('ownReassign');
   changeForm.hidden = s.chairs.length < 2 || s.own?.status !== 'waiting';
   if (!changeForm.hidden) {
     const select = changeForm.elements.chairId,
@@ -171,12 +183,12 @@ function publicRender(s) {
     }
   }
   if (s.own && token)
-    $('saveTicket').href =
+    $link('saveTicket').href =
       'https://wa.me/?text=' + encodeURIComponent('Mi turno: ' + personalLink());
   $('leave').hidden = s.own?.status !== 'waiting';
-  $('wa').hidden = !s.phone;
+  $link('wa').hidden = !s.phone;
   if (s.phone)
-    $('wa').href =
+    $link('wa').href =
       'https://wa.me/' +
       s.phone +
       '?text=' +
@@ -200,7 +212,7 @@ async function refreshPublic() {
         : 'No pudimos consultar la fila',
     );
     msg('detail', e.message);
-    $('join').hidden = true;
+    $form('join').hidden = true;
   } finally {
     queueSaves.endPoll(task);
   }
@@ -227,7 +239,7 @@ async function publicChange(data) {
     if (data.action === 'erase') forgetRemembered();
     $('rememberActions').hidden = !remembered();
     publicRender(s);
-    if (data.action === 'join') $('join').reset();
+    if (data.action === 'join') $form('join').reset();
     if (data.action === 'erase') msg('publicError', 'Borramos tus datos de la fila.');
   } catch (e) {
     msg('publicError', e.message);
@@ -243,7 +255,7 @@ export function startReset() {
     code = new URLSearchParams(url.hash.slice(1)).get('t');
   url.hash = '';
   history.replaceState(null, '', url);
-  const form = $('resetForm'),
+  const form = $form('resetForm'),
     submit = form.querySelector('button');
   if (!/^[a-f0-9]{64}$/.test(code || '')) {
     form.hidden = true;
@@ -276,9 +288,9 @@ export function startClient() {
     history.replaceState(null, '', url);
   }
   $('client').hidden = false;
-  $('join').onsubmit = (e) => {
+  $form('join').onsubmit = (e) => {
     e.preventDefault();
-    const data = values($('join'));
+    const data = values($form('join'));
     publicChange({
       ...data,
       remember: data.remember === 'on',
@@ -295,7 +307,7 @@ export function startClient() {
   $('useRemembered').onclick = () => {
     const saved = remembered();
     if (!saved) return;
-    const form = $('join');
+    const form = $form('join');
     form.elements.name.value = saved.name;
     form.elements.phone.value = saved.phone;
     if ([...form.elements.serviceId.options].some((o) => o.value === saved.serviceId))
@@ -304,11 +316,11 @@ export function startClient() {
       if (radio.value === saved.chairId) radio.checked = true;
     form.elements.remember.checked = true;
   };
-  $('ownReassign').onsubmit = (e) => {
+  $form('ownReassign').onsubmit = (e) => {
     e.preventDefault();
     publicChange({
       action: 'reassign',
-      chairId: e.currentTarget.elements.chairId.value,
+      chairId: /** @type {import('./shared.js').Form} */ (e.currentTarget).elements.chairId.value,
       revision: publicState.revision,
     });
   };
