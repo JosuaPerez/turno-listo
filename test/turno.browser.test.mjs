@@ -454,6 +454,11 @@ test(
     await tab(barber, 'Fila');
     assert.equal(await barber.title(), 'Turno Listo');
     await text(barber, '#queue', 'Cliente Prueba');
+    await client.getByRole('button', { name: 'Voy en camino' }).click();
+    // El texto ya está en el HTML aunque oculto: hay que esperar a que se vea.
+    await client.getByText('Avisaste que vas en camino').waitFor();
+    assert.equal(await client.locator('#onWay').isVisible(), false);
+    await text(barber, '#queue', 'En camino');
     assert.equal(await barber.locator('#nextBar').isVisible(), true);
     await barber.getByRole('button', { name: 'Pausa 5 min', exact: true }).click();
     await text(barber, '#chairs', 'En pausa');
@@ -499,6 +504,7 @@ test(
       releasePoll();
     }
     await text(client, '#ownText', '¡Te toca! Pasa a la barbería.');
+    await text(barber, '#chairs', 'En camino');
     // A new entry on the customer side must reach the barber after the mutation.
     const second = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await observe(second, errors);
@@ -509,6 +515,7 @@ test(
     await nextForm.locator('[name=consent]').check();
     await nextForm.getByRole('button', { name: 'Anotarme' }).click();
     await text(second, '#ownText', 'Posición 1');
+    assert.equal(await second.locator('#onWay').isVisible(), true);
     await text(barber, '#queue', 'Otra Persona');
 
     assert.equal(await barber.evaluate(() => performance.timeOrigin), loginDocument);
