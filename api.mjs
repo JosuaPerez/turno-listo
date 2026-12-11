@@ -1,6 +1,13 @@
 // Enrutamiento de la API: autenticación, límites, lectura del estado y escritura con revisión.
 // Las reglas de la fila viven en queue.mjs, las acciones en actions.mjs y las vistas en views.mjs.
-import { getAccount, authRoute, parseBody, allowed, readBearer } from './auth.mjs';
+import {
+  getAccount,
+  authRoute,
+  parseBody,
+  allowed,
+  readBearer,
+  operatorAuthorized,
+} from './auth.mjs';
 import { NotificationProvider, dispatchNotices } from './notifications.mjs';
 import { resetRoute } from './password-reset.mjs';
 import { initial, newShop } from './shop.mjs';
@@ -47,10 +54,15 @@ async function handleRoute(request, repo, env, ip, defer, url, pathname) {
   }
   const provider = new NotificationProvider(env);
   const operatorPath = pathname === '/api/maintenance' || pathname === '/api/admin/reset';
-  const operatorBearer =
+  // Límite antes de revisar la clave: así no sirve para adivinarla, acierte o no el intento.
+  // El cron llama como mucho una vez por minuto, muy por debajo del límite.
+  if (
     operatorPath &&
-    env.TURNO_MAINTENANCE_KEY &&
-    request.headers.get('Authorization') === 'Bearer ' + env.TURNO_MAINTENANCE_KEY;
+    request.method === 'POST' &&
+    !(await allowed(repo, env, request, 'operator', 30, 15 * 60000, ip))
+  )
+    return fail('Demasiados intentos. Intenta más tarde.', 429);
+  const operatorBearer = operatorPath && (await operatorAuthorized(request, env));
   const sessionBearer =
     (pathname === '/api/agenda' || pathname === '/api/auth/logout') && readBearer(request);
   if (
@@ -62,12 +74,7 @@ async function handleRoute(request, repo, env, ip, defer, url, pathname) {
   )
     return fail('Origen no permitido.', 403);
   if (pathname === '/api/maintenance') {
-    if (
-      request.method !== 'POST' ||
-      !env.TURNO_MAINTENANCE_KEY ||
-      request.headers.get('Authorization') !== 'Bearer ' + env.TURNO_MAINTENANCE_KEY
-    )
-      return fail('Ruta no encontrada.', 404);
+    if (request.method !== 'POST' || !operatorBearer) return fail('Ruta no encontrada.', 404);
     await maintain(repo, env);
     return json({ ok: true });
   }

@@ -109,6 +109,29 @@ export async function allowed(repo, env, request, scope, limit, period, ip) {
   );
   return (await repo.rate(id, (bucket + 2) * period)) <= limit;
 }
+/**
+ * Compara un secreto recibido con el esperado sin que el tiempo de respuesta revele cuántos
+ * caracteres coinciden. Se comparan los SHA-256 para que tampoco influya la longitud.
+ * @param {unknown} provided
+ * @param {string | undefined} expected
+ */
+export async function secretMatches(provided, expected) {
+  if (typeof provided !== 'string' || typeof expected !== 'string' || !expected) return false;
+  const [a, b] = await Promise.all([digest(provided), digest(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+/**
+ * El operador se identifica con `Authorization: Bearer <TURNO_MAINTENANCE_KEY>`.
+ * @param {Request} request
+ * @param {Record<string, string | undefined>} env
+ */
+export async function operatorAuthorized(request, env) {
+  const header = request.headers.get('Authorization') || '';
+  if (!header.startsWith('Bearer ')) return false;
+  return secretMatches(header.slice('Bearer '.length), env.TURNO_MAINTENANCE_KEY);
+}
 export async function authRoute(request, repo, env, ip, path) {
   if (request.method !== 'POST') return fail('Método inválido.', 405);
   if (path === 'register' && env.TURNO_RUNTIME === 'worker' && !env.TURNO_INVITE)
@@ -141,7 +164,7 @@ export async function authRoute(request, repo, env, ip, path) {
   if (path === 'register') {
     const slug = clean(data.slug, 48),
       name = clean(data.name, 60);
-    if (env.TURNO_INVITE && data.invite !== env.TURNO_INVITE)
+    if (env.TURNO_INVITE && !(await secretMatches(data.invite, env.TURNO_INVITE)))
       return fail('El código de registro no es válido.', 403);
     if (
       password.length < 12 ||
