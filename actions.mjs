@@ -98,6 +98,22 @@ function leave(s, input, ctx) {
   ctx.resultToken = '';
 }
 
+// El cliente avisa que va en camino. No cambia su lugar; el barbero solo lo ve.
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @param {import('./types.js').ActionContext} ctx
+ * @returns {Response | void}
+ */
+function onWay(s, input, ctx) {
+  const t =
+    ctx.token &&
+    (s.queue.find((v) => v.token === ctx.token) ||
+      activeTickets(s).find((v) => v.token === ctx.token && !v.started));
+  if (!t) return notWaiting();
+  t.onWay ??= Date.now();
+}
+
 // Borra los datos del cliente aunque ya lo estén atendiendo.
 /**
  * @param {import('./types.js').Shop} s
@@ -235,7 +251,7 @@ function noticeDone(s, input) {
 }
 
 /** @type {Record<string, Action>} */
-const publicActions = { join, reassign, leave, erase };
+const publicActions = { join, reassign, leave, erase, 'on-way': onWay };
 /** @type {Record<string, Action>} */
 const adminActions = {
   add: join,

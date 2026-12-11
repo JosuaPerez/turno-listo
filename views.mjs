@@ -49,6 +49,7 @@ export function publicView(s, token) {
       firstVisit: mine.firstVisit === true,
       note: mine.note || '',
       firstVisitMessage: mine.firstVisit ? s.firstVisitMessage : '',
+      onWay: mine.onWay != null,
     });
   return {
     revision: s.revision,
