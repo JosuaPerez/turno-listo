@@ -16,6 +16,11 @@ export async function maintain(repo, env) {
   }
 }
 // Aplica lo que venció en una barbería y devuelve su estado actual. Solo escribe si algo cambió.
+/**
+ * @param {{ read(): Promise<import('./types.js').Shop | null>, write(next: import('./types.js').Shop, revision: number): Promise<boolean> }} store
+ * @param {import('./notifications.mjs').NotificationProvider} provider
+ * @returns {Promise<import('./types.js').Shop | null>}
+ */
 export async function tick(store, provider) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const previous = await store.read();

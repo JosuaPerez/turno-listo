@@ -11,6 +11,11 @@ function noticeMessage(item) {
   return item.barber ? base + '. Barbero: ' + item.barber + '.' : base;
 }
 export class NotificationProvider {
+  /**
+   * @param {Record<string, string | undefined>} [env]
+   * @param {(url: string, init: RequestInit) => Promise<{ ok: boolean, status: number }>} [fetcher]
+   *   Solo se usan `ok` y `status` de la respuesta; las pruebas pasan un fetch falso.
+   */
   constructor(env = {}, fetcher = fetch) {
     this.env = env;
     this.fetcher = fetcher;

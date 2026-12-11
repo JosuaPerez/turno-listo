@@ -3,6 +3,10 @@ import { reception, summarize } from './stats.mjs';
 import { pauseRemaining, range, predict } from './estimates.mjs';
 import { activeTickets } from './queue.mjs';
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {string} token
+ */
 export function publicView(s, token) {
   const t = token ? s.queue.find((t) => t.token === token) : null;
   const active = token ? activeTickets(s).find((t) => t.token === token) : null;
@@ -64,6 +68,10 @@ export function publicView(s, token) {
     own,
   };
 }
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./notifications.mjs').NotificationProvider} provider
+ */
 export function adminView(s, provider) {
   const omitToken = ({ token, ...t }) => t;
   return {

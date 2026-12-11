@@ -6,6 +6,10 @@ import { phoneNumber, noteText, activeTickets } from './queue.mjs';
 const paymentTypes = ['efectivo', 'tarjeta', 'transferencia'];
 const mapHosts = ['maps.google.com', 'maps.app.goo.gl', 'waze.com', 'www.waze.com', 'ul.waze.com'];
 
+/**
+ * @param {unknown} value
+ * @returns {string | null}
+ */
 export function validatedMap(value) {
   if (value === '') return '';
   if (typeof value !== 'string' || value.length > 2048 || !/^https:\/\//i.test(value)) return null;
@@ -23,6 +27,11 @@ export function validatedMap(value) {
 }
 
 // Los servicios y sillones conservan su id si ya existían, para no romper turnos ni historial.
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {unknown} input
+ * @returns {import('./types.js').Service[]}
+ */
 function readServices(s, input) {
   if (!Array.isArray(input)) return [];
   return input.map((v) => ({
@@ -32,6 +41,11 @@ function readServices(s, input) {
     price: v?.price === '' || v?.price == null ? null : Number(v.price),
   }));
 }
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {unknown} input
+ * @returns {import('./types.js').Chair[]}
+ */
 function readChairs(s, input) {
   if (!Array.isArray(input)) return [];
   return input.map((v) => {
@@ -44,8 +58,10 @@ function readChairs(s, input) {
     };
   });
 }
+/** @type {(price: number | null) => boolean} */
 const validPrice = (price) =>
   price === null || (Number.isFinite(price) && price >= 0 && price <= 100000);
+/** @type {(services: import('./types.js').Service[]) => boolean} */
 const validServices = (services) =>
   services.length >= 1 &&
   services.length <= 12 &&
@@ -59,12 +75,18 @@ const validServices = (services) =>
       v.minutes <= 180 &&
       validPrice(v.price),
   );
+/** @type {(chairs: import('./types.js').Chair[]) => boolean} */
 const validChairs = (chairs) =>
   chairs.length >= 1 &&
   chairs.length <= 8 &&
   new Set(chairs.map((v) => v.id)).size === chairs.length &&
   chairs.every((c) => c.name && c.name.length <= 35 && (c.specialty?.length || 0) <= 60);
 
+/**
+ * @param {import('./types.js').Shop} s
+ * @param {import('./types.js').ActionInput} input
+ * @returns {Response | void}
+ */
 export function updateSettings(s, input) {
   const phone = phoneNumber(input.phone);
   if (input.phone && !phone) return fail('Escribe un WhatsApp dominicano válido.');

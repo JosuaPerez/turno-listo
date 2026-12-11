@@ -72,6 +72,7 @@ test('alta, duplicados, aislamiento, concurrencia, avisos, ausencias y privacida
   const credentials = { email: 'uno@example.test', password: 'una clave larga y de prueba' };
   const env = { TURNO_RATE_SALT: 'salt-for-local-test' };
   let cookie = '';
+  /** @param {string} path @param {{ body?: object, token?: string, session?: string, ip?: string, origin?: string }} [options] */
   async function req(path, { body, token, session = '', ip = '192.0.2.1', origin } = {}) {
     const headers = {};
     if (token) headers['X-Turno-Token'] = token;
@@ -93,6 +94,7 @@ test('alta, duplicados, aislamiento, concurrencia, avisos, ausencias y privacida
       cookie: result.headers.get('Set-Cookie'),
     };
   }
+  /** @param {string} action @param {Record<string, unknown>} [extra] */
   async function action(action, extra = {}) {
     return req('/api/agenda', { session: cookie, body: { action, ...extra } });
   }
@@ -396,10 +398,13 @@ test('WhatsApp automático confirma éxito y ofrece modo manual ante rechazo o t
     const provider = new NotificationProvider(env, async (url, options) => {
       calls++;
       assert.match(url, /^https:\/\/graph\.facebook\.com\//);
-      assert.equal(JSON.parse(options.body).template.name, env.WA_TEMPLATE_CALLED);
+      assert.equal(
+        JSON.parse(/** @type {string} */ (options.body)).template.name,
+        env.WA_TEMPLATE_CALLED,
+      );
       assert.ok(options.signal instanceof AbortSignal);
       if (status === 'timeout') throw new DOMException('Tiempo agotado', 'TimeoutError');
-      return new Response(null, { status });
+      return new Response(null, { status: /** @type {number} */ (status) });
     });
     await Promise.all([dispatchNotices(store, provider), dispatchNotices(store, provider)]);
     assert.equal(s.notices[0].status, expected);
@@ -660,6 +665,7 @@ test('Bearer comparte expiración, revocación y aislamiento con la sesión de l
   const email = 'bearer@example.test',
     password = crypto.randomUUID();
   const prefix = '/api/v1';
+  /** @param {string} path @param {{ body?: object, cookie?: string, bearer?: string, from?: string, turn?: string, ip?: string }} [options] */
   const call = (path, { body, cookie, bearer, from, turn, ip = '192.0.2.11' } = {}) => {
     const headers = {};
     if (cookie) headers.Cookie = cookie;
@@ -1233,6 +1239,7 @@ test('el Worker compilado registra los fallos del mantenimiento programado', asy
 test('cada lado solo usa sus acciones; salir de la fila y marcar avisos enviados', async () => {
   const repo = localRepository(mkdtempSync(tmpdir() + '/turno-test-'));
   const env = { TURNO_RATE_SALT: 'salt-acciones' };
+  /** @param {string} path @param {{ body?: object, token?: string, session?: string }} [options] */
   async function req(path, { body, token, session } = {}) {
     const headers = {};
     if (token) headers['X-Turno-Token'] = token;
@@ -1262,6 +1269,7 @@ test('cada lado solo usa sus acciones; salir de la fila y marcar avisos enviados
     },
   });
   const session = register.cookie.split(';')[0];
+  /** @param {string} action @param {Record<string, unknown>} [extra] */
   const admin = (action, extra = {}) => req('/api/agenda', { session, body: { action, ...extra } });
   const join = (name, phone) =>
     req('/api/b/acciones/fila', {

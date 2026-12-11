@@ -9,11 +9,13 @@ const executablePath =
 const browser = await chromium.launch({ executablePath });
 try {
   const svg = await readFile(new URL('favicon.svg', import.meta.url), 'utf8');
-  for (const [size, maskable] of [
+  /** @type {[size: number, maskable: boolean][]} */
+  const icons = [
     [192, false],
     [512, false],
     [512, true],
-  ]) {
+  ];
+  for (const [size, maskable] of icons) {
     const page = await browser.newPage({ viewport: { width: size, height: size } });
     const side = maskable ? Math.floor(size * 0.56) : size;
     await page.setContent(
@@ -27,7 +29,7 @@ try {
         Buffer.from(svg).toString('base64') +
         '"></body>',
     );
-    await page.locator('img').evaluate((img) => img.decode());
+    await page.locator('img').evaluate((img) => /** @type {HTMLImageElement} */ (img).decode());
     await page.screenshot({
       path: fileURLToPath(
         new URL('icon-' + (maskable ? 'maskable-' : '') + size + '.png', import.meta.url),

@@ -10,6 +10,7 @@ export const digest = async (value) =>
 export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 async function passwordHash(password, salt, pepper = '') {
+  /** @type {BufferSource} */
   let material = encoder.encode(password);
   if (pepper) {
     const secret = await crypto.subtle.importKey(

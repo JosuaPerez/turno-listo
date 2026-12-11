@@ -27,6 +27,10 @@ jobs:
         run: npm ci
       - name: Revisar formato
         run: npm run format:check
+      - name: Revisar con ESLint
+        run: npm run lint
+      - name: Revisar tipos
+        run: npm run typecheck
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
       - name: Preparar el Worker
