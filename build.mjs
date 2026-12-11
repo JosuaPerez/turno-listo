@@ -41,6 +41,11 @@ const modules = [
   'repository',
   'security',
   'password-reset',
+  'queue',
+  'views',
+  'settings',
+  'actions',
+  'maintenance',
   'api',
 ];
 const identifiers = /^[A-Za-z_$][\w$]*$/;

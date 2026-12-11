@@ -1229,3 +1229,82 @@ test('el Worker compilado registra los fallos del mantenimiento programado', asy
   assert.equal(entry.event, 'maintenance_failed');
   assert.equal(entry.error.message, 'D1 no disponible');
 });
+
+test('cada lado solo usa sus acciones; salir de la fila y marcar avisos enviados', async () => {
+  const repo = localRepository(mkdtempSync(tmpdir() + '/turno-test-'));
+  const env = { TURNO_RATE_SALT: 'salt-acciones' };
+  async function req(path, { body, token, session } = {}) {
+    const headers = {};
+    if (token) headers['X-Turno-Token'] = token;
+    if (session) headers.Cookie = session;
+    const result = await route(
+      new Request('https://example.test' + path, {
+        method: body ? 'POST' : 'GET',
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+      repo,
+      env,
+      '192.0.2.50',
+    );
+    return {
+      status: result.status,
+      data: await result.json(),
+      cookie: result.headers.get('Set-Cookie'),
+    };
+  }
+  const register = await req('/api/auth/register', {
+    body: {
+      email: 'acciones@example.test',
+      password: 'una clave larga y de prueba',
+      slug: 'acciones',
+      name: 'Acciones',
+    },
+  });
+  const session = register.cookie.split(';')[0];
+  const admin = (action, extra = {}) => req('/api/agenda', { session, body: { action, ...extra } });
+  const join = (name, phone) =>
+    req('/api/b/acciones/fila', {
+      body: { action: 'join', name, phone, serviceId: 'corte', consent: true },
+    });
+
+  for (const action of ['add', 'settings', 'toggle', '__proto__', 'toString', ['join']]) {
+    const result = await req('/api/b/acciones/fila', { body: { action } });
+    assert.equal(result.data.error, 'Acción desconocida.', String(action));
+  }
+  for (const action of ['join', 'leave', 'erase', 'constructor']) {
+    assert.equal((await admin(action)).data.error, 'Acción desconocida.', action);
+  }
+
+  const ana = await join('Ana', '8095550111');
+  const pedro = await join('Pedro', '8095550112');
+  const left = await req('/api/b/acciones/fila', {
+    token: pedro.data.token,
+    body: { action: 'leave' },
+  });
+  assert.equal(left.status, 200);
+  assert.equal(left.data.token, '');
+  assert.equal(left.data.own, null);
+  assert.equal(left.data.waiting, 1);
+  const again = await req('/api/b/acciones/fila', {
+    token: pedro.data.token,
+    body: { action: 'leave' },
+  });
+  assert.equal(again.status, 409);
+  assert.equal((await req('/api/b/acciones/fila', { body: { action: 'leave' } })).status, 409);
+
+  const called = await admin('next', { chairId: 'principal' });
+  assert.equal(called.data.active.principal.name, 'Ana');
+  const notice = called.data.notices.find((n) => n.kind === 'called');
+  assert.ok(notice);
+  const done = await admin('notice-done', { id: notice.id });
+  assert.equal(done.status, 200);
+  assert.equal(
+    done.data.notices.some((n) => n.id === notice.id),
+    false,
+  );
+  assert.equal(
+    (await req('/api/b/acciones/estado', { token: ana.data.token })).data.own.status,
+    'called',
+  );
+});
