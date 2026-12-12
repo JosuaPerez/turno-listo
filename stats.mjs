@@ -94,10 +94,13 @@ export function summarize(s, now = Date.now()) {
   const noShows = logs.filter((e) => e.outcome === 'no-show').length,
     exits = logs.filter((e) => e.outcome === 'left').length;
   // «Voy en camino»: solo cuentan quienes llegaron o faltaron. Salir de la fila ya es un aviso.
+  // Quien llegó tarde y volvió al final sí llegó; al atenderlo ya no lleva el aviso, así que
+  // no se cuenta dos veces.
   const notified = logs.filter((e) => e.onWay && e.outcome !== 'left'),
     onWayWeek = notified.length,
-    onWayArrived = notified.filter((e) => e.outcome === 'served').length,
-    noShowsWithoutNotice = logs.filter((e) => e.outcome === 'no-show' && !e.onWay).length;
+    onWayArrived = notified.filter((e) => e.outcome === 'served' || e.back).length,
+    // Las entradas anteriores al botón no tienen el campo: no se sabe si avisaron.
+    noShowsWithoutNotice = logs.filter((e) => e.outcome === 'no-show' && e.onWay === false).length;
   const message =
     'Esta semana atendiste ' +
     served.length +

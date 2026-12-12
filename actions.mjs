@@ -109,8 +109,11 @@ function onWay(s, input, ctx) {
   const t =
     ctx.token &&
     (s.queue.find((v) => v.token === ctx.token) ||
-      activeTickets(s).find((v) => v.token === ctx.token && !v.started));
+      activeTickets(s).find((v) => v.token === ctx.token));
   if (!t) return notWaiting();
+  // Si el corte empezó mientras tocaba el botón, ya llegó: no hay nada que avisar ni error que
+  // mostrar. La respuesta trae su turno «en el sillón» y el botón desaparece.
+  if (t.started) return;
   t.onWay ??= Date.now();
 }
 
