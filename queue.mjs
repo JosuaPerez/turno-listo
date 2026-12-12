@@ -135,10 +135,12 @@ export function callNext(s, chair, t, now = Date.now()) {
  * @param {'back' | 'remove'} action
  */
 export function resolveNoShow(s, chairId, t, action) {
-  record(s, t, chairId, 'no-show');
+  const entry = record(s, t, chairId, 'no-show');
   delete s.active[chairId];
   s.notices = s.notices.filter((n) => n.id !== t.id + ':called');
   if (action === 'back') {
+    // Se presentó tarde: el resumen no debe contarlo como «avisó y no llegó».
+    entry.back = true;
     // Vuelve a la fila como un turno nuevo: su aviso de «voy en camino» ya no vale.
     const { calledAt, deadline, started, onWay, ...waiting } = t;
     s.queue.push(waiting);

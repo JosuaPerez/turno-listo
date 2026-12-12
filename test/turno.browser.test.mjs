@@ -309,6 +309,11 @@ test(
     await barber.emulateMedia({ media: null });
     await tab(barber, 'Resumen');
     await text(barber, '#stats', 'Hora pico');
+    // Nadie ha avisado todavía: la tarjeta de «Voy en camino» no aparece.
+    assert.equal(
+      await barber.locator('#stats').getByText('Voy en camino · esta semana').count(),
+      0,
+    );
     await tab(barber, 'Ajustes');
     assert.equal(await barber.locator('#saveSettings').isVisible(), false);
     await barber.locator('#serviceSection summary').click();

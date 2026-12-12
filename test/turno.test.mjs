@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { localRepository } from '../local-db.mjs';
 import { predict, range, serviceMinutes, record } from '../estimates.mjs';
 import { validHours, reception, summarize } from '../stats.mjs';
+import { resolveNoShow } from '../queue.mjs';
 import { makePassword, verifyPassword, digest, secretMatches } from '../auth.mjs';
 
 // Las pruebas arman turnos, historial y repositorios con solo los campos que usa cada caso.
@@ -375,10 +376,11 @@ test('ingresos estimados usan el precio al atender y el historial no conserva da
       assert.equal(Object.hasOwn(entry, key), false);
 });
 
-test('las estadísticas cuentan quién avisó que venía y quién llegó', () => {
+test('las estadísticas cuentan quién avisó que venía y quién llegó', (t) => {
   // Martes 10 de noviembre de 2026, 11:00 en Santo Domingo; la semana empieza el lunes 9.
   const now = Date.parse('2026-11-10T15:00:00Z'),
     s = newShop('camino-stats', 'Camino');
+  t.mock.timers.enable({ apis: ['Date'], now });
   /** @param {boolean} onWay */
   const ticket = (onWay) =>
     fake({
@@ -393,17 +395,23 @@ test('las estadísticas cuentan quién avisó que venía y quién llegó', () =>
   record(s, ticket(false), 'principal', 'no-show', now);
   record(s, ticket(true), 'principal', 'left', now);
   record(s, ticket(true), 'principal', 'served', Date.parse('2026-11-08T15:00:00Z')); // domingo anterior
-  // Entrada anterior a esta función: no tiene el campo y cuenta como «no avisó».
+  // Entrada anterior a esta función: no tiene el campo. No se sabe si avisó, así que no cuenta
+  // como «ausencia sin aviso» (si contara, la semana de la publicación saldría inflada).
   s.history.push({ ...s.history[2], onWay: undefined });
   delete s.history.at(-1).onWay;
+  // Avisó, llegó tarde y el barbero lo mandó al final: sí llegó.
+  const late = ticket(true);
+  s.active.principal = late;
+  resolveNoShow(s, 'principal', late, 'back');
 
   assert.equal(s.history[0].onWay, true);
   assert.equal(s.history[2].onWay, false);
   const stats = summarize(s, now);
-  assert.equal(stats.onWayWeek, 2);
-  assert.equal(stats.onWayArrived, 1);
-  assert.equal(stats.noShowsWithoutNotice, 2);
-  assert.match(stats.message, /Avisaron que venían: 2; llegaron: 1\./);
+  assert.equal(stats.onWayWeek, 3);
+  assert.equal(stats.onWayArrived, 2);
+  assert.equal(stats.noShowsWithoutNotice, 1);
+  assert.equal(stats.noShows, 4, '«Ausencias» sigue contando cada ausencia marcada');
+  assert.match(stats.message, /Avisaron que venían: 3; llegaron: 2\./);
 
   const empty = summarize(newShop('sin-avisos', 'Sin avisos'), now);
   assert.equal(empty.onWayWeek, 0);
@@ -1429,12 +1437,20 @@ test('el cliente avisa que va en camino sin perder ni ganar nada', async () => {
   assert.equal(back.data.queue.at(-1).onWay, undefined);
   assert.equal((await own(ana.data.token)).onWay, false);
 
-  // Ya en el sillón no se puede avisar.
+  // Llamado sin haber avisado: el primer aviso llega ya llamado y se guarda.
   const betoCalled = (await admin('next', { chairId: 'principal' })).data.active.principal;
   assert.equal(betoCalled.name, 'Beto');
+  assert.equal(betoCalled.onWay, undefined);
+  assert.equal((await onWay(beto.data.token)).status, 200);
+  const betoStamp = (await panel()).active.principal.onWay;
+  assert.equal(typeof betoStamp, 'number');
+
+  // El corte empieza justo cuando toca el botón: no hay error, solo ve que lo atienden.
   await admin('start', { id: betoCalled.id, chairId: 'principal' });
-  assert.equal((await onWay(beto.data.token)).status, 409);
-  assert.equal((await panel()).active.principal.onWay, undefined);
+  const late = await onWay(beto.data.token);
+  assert.equal(late.status, 200);
+  assert.equal(late.data.own.status, 'serving');
+  assert.equal((await panel()).active.principal.onWay, betoStamp, 'en el sillón no cambia nada');
 
   // Después de salir, el token ya no sirve.
   assert.equal(
@@ -1442,6 +1458,18 @@ test('el cliente avisa que va en camino sin perder ni ganar nada', async () => {
     200,
   );
   assert.equal((await onWay(ana.data.token)).status, 409);
+
+  // Después de borrar sus datos, tampoco.
+  const caro = await join('Caro', '8095550123');
+  assert.equal(
+    (await req('/api/b/camino/fila', { token: caro.data.token, body: { action: 'erase' } })).status,
+    200,
+  );
+  assert.equal((await onWay(caro.data.token)).status, 409);
+  assert.equal(
+    (await panel()).queue.some((/** @type {{ onWay?: number }} */ t) => t.onWay),
+    false,
+  );
 });
 
 test('las claves se comparan completas, sin aceptar prefijos ni tipos raros', async () => {

@@ -66,6 +66,8 @@ export interface HistoryEntry {
   minutes: number;
   /** Si el cliente había avisado que iba en camino. Falta en entradas anteriores a esa función. */
   onWay?: boolean;
+  /** Ausencia que el barbero mandó al final de la fila: la persona sí se presentó, tarde. */
+  back?: boolean;
 }
 
 export interface QueueEvent {

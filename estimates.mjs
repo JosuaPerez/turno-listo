@@ -106,11 +106,13 @@ export function predict(s, target, now = Date.now()) {
  * @param {string | null | undefined} chairId
  * @param {import('./types.js').HistoryEntry['outcome']} outcome
  * @param {number} [now]
+ * @returns {import('./types.js').HistoryEntry} La entrada agregada al historial.
  */
 export function record(s, t, chairId, outcome, now = Date.now()) {
   const service = s.services.find((service) => service.id === t.serviceId);
   const price = service?.price;
-  s.history.push({
+  /** @type {import('./types.js').HistoryEntry} */
+  const entry = {
     chairId,
     firstVisit: t.firstVisit === true,
     serviceId: t.serviceId,
@@ -124,6 +126,8 @@ export function record(s, t, chairId, outcome, now = Date.now()) {
     started: t.started || null,
     minutes: t.started ? Math.max(0.1, (now - t.started) / 60000) : 0,
     onWay: t.onWay != null,
-  });
+  };
+  s.history.push(entry);
   s.history = s.history.slice(-3000);
+  return entry;
 }
