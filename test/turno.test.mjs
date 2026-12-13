@@ -1284,6 +1284,28 @@ test('el Worker compilado registra los fallos del mantenimiento programado', asy
   assert.equal(entry.error.message, 'D1 no disponible');
 });
 
+test('el Worker compilado sirve la portada en / y la app en las demás rutas', async () => {
+  await import('../build.mjs?' + Date.now());
+  const worker = (
+    await import(pathToFileURL(join(process.cwd(), 'dist/server/index.js')).href + '?' + Date.now())
+  ).default;
+  /** @param {string} path */
+  const get = (path) => worker.fetch(new Request('https://example.test' + path), {}, {});
+  const home = await get('/');
+  assert.equal(home.status, 200);
+  assert.match(home.headers.get('Content-Type') || '', /^text\/html/);
+  const page = await home.text();
+  assert.match(page, /<h1[^>]*>[^<]*llegan cuando les toca/);
+  assert.match(page, /href="\/b\/barberia-demo"/);
+  assert.match(page, /href="\/barbero"/);
+  // La portada no carga la app: sin scripts no puede consultar una barbería inexistente.
+  assert.doesNotMatch(page, /<script/);
+  for (const path of ['/barbero', '/b/barberia-demo']) {
+    const app = await (await get(path)).text();
+    assert.match(app, /src="\/assets\/app\.js"/, path);
+  }
+});
+
 test('cada lado solo usa sus acciones; salir de la fila y marcar avisos enviados', async () => {
   const repo = localRepository(mkdtempSync(tmpdir() + '/turno-test-'));
   const env = { TURNO_RATE_SALT: 'salt-acciones' };

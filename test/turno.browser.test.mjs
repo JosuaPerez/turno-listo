@@ -637,3 +637,33 @@ test(
     }
   },
 );
+
+test('la portada explica la app y lleva al panel sin consultar ninguna barbería', async (t) => {
+  const browser = await startBrowser(t);
+  if (!browser) return;
+  const base = await startServer(t);
+  const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  const errors = [];
+  const requests = [];
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+  await observe(page, errors);
+  const response = await page.goto(base + '/');
+  assert.equal(response?.status(), 200);
+  await page.getByRole('heading', { level: 1, name: /llegan cuando les toca/ }).waitFor();
+  assert.equal(await page.getByText('Barbería no encontrada').count(), 0);
+  assert.equal(
+    await page.getByRole('link', { name: 'Ver una fila de ejemplo' }).getAttribute('href'),
+    '/b/barberia-demo',
+  );
+  // En un celular de 360 px la portada no se desborda hacia los lados.
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(
+    requests.filter((path) => path.startsWith('/api')),
+    [],
+  );
+  await page.getByRole('link', { name: 'Soy barbero' }).first().click();
+  await page.waitForURL(base + '/barbero');
+  await page.locator('#login').waitFor();
+  assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
+  assert.deepEqual(errors, []);
+});

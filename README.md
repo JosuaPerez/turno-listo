@@ -2,11 +2,26 @@
 
 Fila web para barberías que atienden por llegada. El barbero abre el panel en el celular. Los clientes usan un enlace o escanean el QR de la barbería para anotarse, ver su turno y salirse.
 
+## Pruébala
+
+La demostración pública está en https://turno-listo.turno-listo.workers.dev. La portada explica la app; «Ver una fila de ejemplo» abre «Barbería La Esquina», donde cualquiera puede anotarse. Los datos de la demostración se borran a las 24 horas (ver [Demostración en Cloudflare Workers](#demostración-en-cloudflare-workers)).
+
+## Páginas
+
+| Ruta | Qué muestra |
+|---|---|
+| `/` | Portada estática (`landing.html`, sin JavaScript) para quien llega sin el enlace de una barbería: qué es la app, cómo funciona y botones a la fila de ejemplo y al panel. «Ver una fila de ejemplo» lleva a `/b/barberia-demo`, la barbería que crea `cloudflare-demo.mjs`; si el despliegue no la tiene, ese botón muestra «Barbería no encontrada». |
+| `/b/{enlace}` | Vista del cliente de una barbería: anotarse, ver su turno, avisar «Voy en camino» y salirse. Es el enlace del QR. |
+| `/barbero` | Panel del barbero: entrar, crear una cuenta, manejar la fila, compartir el QR, estadísticas y ajustes. |
+| `/restablecer` | Formulario para elegir una contraseña nueva con un enlace de recuperación. |
+
+La portada usa los estilos de `app.css` (las reglas `.landing-*`). El servidor local (`server.mjs`) y el Worker (`build.mjs`) la sirven por separado del resto de la app, así que un cambio de rutas va en los dos.
+
 ## Ejecutar en Windows
 
 1. Instala Node.js 22.13 o posterior. El servidor y el build no requieren instalar dependencias de npm.
 2. Ejecuta `node server.mjs` o abre **Iniciar demo.cmd**.
-3. Abre http://localhost:8787/barbero, crea tu barbería y entra al panel. En **Enlace y QR de la barbería**, descarga el PNG. Si escaneas un QR que apunta a `localhost`, solo funcionará en ese mismo equipo. Para un piloto, usa el QR de la URL HTTPS desplegada.
+3. Abre http://localhost:8787/barbero, crea tu barbería y entra al panel. En la pestaña **Compartir**, descarga el QR o imprime el afiche. Si escaneas un QR que apunta a `localhost`, solo funcionará en ese mismo equipo. Para un piloto, usa el QR de la URL HTTPS desplegada.
 
 Usa `npm test` para el servidor, `npm run test:browser` para Playwright y `npm run test:all` para ambas. `node --test` pasa en un clon sin dependencias y omite el navegador si no está disponible. Para habilitarlo ejecuta `npm ci` y `npx playwright install chromium`. La prueba busca primero `TURNO_BROWSER_EXECUTABLE`, luego Edge instalado en Windows y finalmente Chromium de Playwright.
 
@@ -57,12 +72,14 @@ Al actualizar la demo anterior se descarta su fila de ejemplo y se crea una cuen
 - El horario usa días seleccionados y una franja diaria en hora de Santo Domingo. El barbero puede pausar la recepción en cualquier momento. Las personas que ya están anotadas conservan su lugar.
 - El cliente puede guardar su enlace personal para recuperar la reserva en otro dispositivo. El identificador se elimina de la barra de dirección después de abrirlo. Los nombres y teléfonos no se muestran en la vista de otros clientes. Los datos se eliminan al salir, al pedir su borrado o al cumplir 24 horas en la fila. Las métricas conservan eventos sin nombre ni teléfono. El plazo de limpieza en segundo plano depende del intervalo de mantenimiento.
 - El resumen semanal cuenta desde el lunes. «Ausencias» cuenta cada vez que se marca una ausencia. Si el cliente vuelve al final y falta otra vez, cuenta otra ausencia.
+- «Voy en camino» aparece en la vista del cliente cuando ya falta poco: lo llamaron, faltan unos 15 minutos o está entre los dos primeros. En el panel el turno muestra «En camino». Si el corte ya empezó, el aviso no cambia nada. La tarjeta «Voy en camino · esta semana» del resumen solo aparece cuando alguien avisó: «Avisaron», «Llegaron» (incluye a quien llegó tarde y el barbero mandó al final) y «Ausencias sin aviso», que solo cuenta ausencias registradas después de existir el botón.
 
 ## Recuperar una cuenta
 
 El operador puede generar un enlace que vence a los 30 minutos con `node reset.mjs correo@ejemplo.com`. En producción, envía `POST /api/v1/admin/reset` con un cuerpo JSON que incluya `email` y autorización Bearer con el valor de `TURNO_MAINTENANCE_KEY`. El origen del enlace usa `TURNO_PUBLIC_ORIGIN` si está configurado. Entrégalo únicamente al titular por un canal que ya conozcas.
 
 El servidor guarda el hash del token y, al usarlo, anula las sesiones y los otros enlaces de recuperación de esa cuenta. Más adelante, un proveedor de correo o WhatsApp puede entregar el enlace tras confirmar la titularidad del canal. El formulario público debería dar la misma respuesta exista o no la cuenta.
+
 Los ingresos son una estimación, no un registro de cobros. Al terminar un corte se guarda el precio configurado en ese momento. Los turnos sin precio y las ausencias quedan fuera de la suma. Si ningún corte del período tiene precio, se omite el total. La espera promedio de hoy mide desde que el cliente se anota hasta que lo llaman.
 
 El plan para separar el JSON de cada barbería en tablas está en [docs/escalado.md](docs/escalado.md). La consulta pública usa un límite en memoria por instancia, y la revisión evita redibujar una fila que no cambió. El reloj y los rangos se comparan aparte.
