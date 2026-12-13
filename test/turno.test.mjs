@@ -41,6 +41,21 @@ test('calcula en paralelo, limita la espera a su fila y aprende tras tres cortes
   assert.equal(serviceMinutes(s, 'corte', 'principal', 30), 30);
 });
 
+test('no aprende de cortes de pocos segundos: un toque de prueba no deja la espera en cero', () => {
+  const s = newShop('prueba', 'Prueba');
+  /** @param {number} minutes */
+  const served = (minutes) =>
+    s.history.push(fake({ chairId: 'principal', serviceId: 'corte', outcome: 'served', minutes }));
+  // Lo que pasó en la demo: «Empezar corte» y «Terminar» seguidos, cuatro veces.
+  for (const minutes of [0.58, 0.1, 0.1, 0.1]) served(minutes);
+  assert.equal(serviceMinutes(s, 'corte', 'principal', 30), 30);
+  s.queue = [1, 2, 3, 4].map(() => fake({ serviceId: 'corte', minutes: 30, chairId: null }));
+  assert.deepEqual(range(predict(s)), [120, 125]);
+  // Menos de un cuarto de lo configurado no cuenta; los cortes reales siguen enseñando.
+  for (const minutes of [20, 25, 30, 7]) served(minutes);
+  assert.equal(serviceMinutes(s, 'corte', 'principal', 30), 25);
+});
+
 test('hash de Cloudflare usa un secreto separado y mantiene compatibilidad local', async () => {
   const password = 'clave larga de prueba';
   const v2 = await makePassword(password, 'pepper-de-prueba');

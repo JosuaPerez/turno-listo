@@ -38,12 +38,15 @@ export function serviceMinutes(s, serviceId, chairId, fallback) {
         h.chairId === chairId &&
         h.outcome === 'served' &&
         !h.firstVisit &&
-        h.minutes > 0,
+        h.minutes > 0 &&
+        // Menos de un cuarto de lo configurado es un toque por error o de prueba, no un corte:
+        // tres así dejaban la espera en cero con gente en la fila.
+        h.minutes >= fallback / 4,
     )
     .slice(-12);
   return last.length < 3
     ? fallback
-    : Math.round(last.reduce((sum, h) => sum + h.minutes, 0) / last.length);
+    : Math.max(1, Math.round(last.reduce((sum, h) => sum + h.minutes, 0) / last.length));
 }
 /**
  * @param {import('./types.js').Shop} s
