@@ -36,8 +36,9 @@ const assets = {
   '/assets/app.css': ['text/css', readFileSync(join(root, 'app.css'))],
 };
 const html = readFileSync(join(root, 'index.html'));
+const landing = readFileSync(join(root, 'landing.html'));
 const swSource = readFileSync(join(root, 'sw.js'), 'utf8');
-const version = createHash('sha256').update(swSource).update(html);
+const version = createHash('sha256').update(swSource).update(html).update(landing);
 for (const [, data] of Object.values(assets)) version.update(data);
 const sw = swSource.replace('__BUILD__', version.digest('hex').slice(0, 16));
 let maintaining = false;
@@ -86,8 +87,13 @@ const server = createServer(async (req, res) => {
         new Response(data, { headers: { 'Content-Type': type + '; charset=utf-8' } }),
       );
     }
+    if (url.pathname === '/')
+      return await send(
+        new Response(landing, {
+          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+        }),
+      );
     if (
-      url.pathname === '/' ||
       url.pathname === '/barbero' ||
       url.pathname === '/restablecer' ||
       /^\/b\/[a-z0-9-]+$/.test(url.pathname)

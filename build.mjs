@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { Script } from 'node:vm';
 
 const html = JSON.stringify(readFileSync('index.html', 'utf8'));
+const landing = JSON.stringify(readFileSync('landing.html', 'utf8'));
 /** @type {(type: string, path: string) => [string, string]} */
 const asset = (type, path) => [type, readFileSync(path, 'utf8')];
 const assets = JSON.stringify({
@@ -27,6 +28,7 @@ const swSource = readFileSync('sw.js', 'utf8');
 const swVersion = createHash('sha256')
   .update(swSource)
   .update(html)
+  .update(landing)
   .update(assets)
   .digest('hex')
   .slice(0, 16);
@@ -127,6 +129,8 @@ const api = bundle(modules, (name) => readFileSync(name + '.mjs', 'utf8'));
 const worker =
   'const html=' +
   html +
+  ', landing=' +
+  landing +
   ', assets=' +
   assets +
   ', sw=' +
@@ -141,7 +145,8 @@ async function handle(request,env,ctx){
     const [type,body,binary]=assets[path];
     return new Response(binary?Uint8Array.from(atob(body),c=>c.charCodeAt(0)):body,{headers:{'Content-Type':binary?type:type+'; charset=utf-8'}});
   }
-  if(path==='/'||path==='/barbero'||path==='/restablecer'||/^\/b\/[a-z0-9-]+$/.test(path))return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+  if(path==='/')return new Response(landing,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+  if(path==='/barbero'||path==='/restablecer'||/^\/b\/[a-z0-9-]+$/.test(path))return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
   return __api.route(request,__repository.repository(env.DB),{...env,TURNO_RUNTIME:'worker'},request.headers.get('CF-Connecting-IP')||'unknown',ctx.waitUntil.bind(ctx));
 }
 export default {

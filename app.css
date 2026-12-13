@@ -996,3 +996,69 @@ summary {
     font-size: 16px;
   }
 }
+
+/* Portada (/): explica la app a quien llega sin el enlace de una barbería. */
+.landing-hero h1 {
+  font-size: clamp(38px, 9vw, 64px);
+  max-width: 15ch;
+}
+.landing-ticket {
+  margin: 34px 0 44px;
+}
+.landing-ticket .hero {
+  max-width: 500px;
+  transform: rotate(-1.5deg);
+}
+.landing-fake-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-top: 16px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 730;
+}
+.landing-ticket figcaption {
+  margin-top: 14px;
+  color: var(--dim);
+  font-size: 14px;
+  max-width: 42ch;
+}
+.landing-steps ol {
+  list-style: none;
+  margin: 0 0 30px;
+  padding: 0;
+  counter-reset: paso;
+}
+.landing-steps li {
+  counter-increment: paso;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  column-gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.landing-steps li::before {
+  content: counter(paso);
+  grid-row: span 2;
+  font-family: var(--display);
+  font-size: 44px;
+  line-height: 1;
+  color: var(--red);
+}
+.landing-steps h3 {
+  margin: 4px 0 4px;
+  font-size: 18px;
+}
+.landing-steps p {
+  margin: 0;
+  color: var(--dim);
+}
+.landing-close {
+  margin-top: 30px;
+}
+.landing-close .sub {
+  max-width: 52ch;
+}
