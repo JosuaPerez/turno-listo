@@ -67,7 +67,7 @@ Al actualizar la demo anterior se descarta su fila de ejemplo y se crea una cuen
 
 ## Decisiones del MVP
 
-- Se llama al siguiente y, cuando llega, se toca **Empezar corte**. Así el tiempo de llegada se registra aparte. Tras tres servicios del mismo tipo en el mismo sillón, la estimación usa el promedio de hasta los últimos 12 servicios.
+- Se llama al siguiente y, cuando llega, se toca **Empezar corte**. Así el tiempo de llegada se registra aparte. Tras tres servicios del mismo tipo en el mismo sillón, la estimación usa el promedio de hasta los últimos 12 servicios. Los servicios que duran menos de un cuarto de lo configurado (por ejemplo, «Empezar corte» y «Terminar» tocados seguidos) no cuentan para ese promedio.
 - La espera se expresa en rangos de 5 minutos. En fila común, se simula el siguiente sillón libre. En fila por barbero, el cálculo usa el sillón elegido.
 - El horario usa días seleccionados y una franja diaria en hora de Santo Domingo. El barbero puede pausar la recepción en cualquier momento. Las personas que ya están anotadas conservan su lugar.
 - El cliente puede guardar su enlace personal para recuperar la reserva en otro dispositivo. El identificador se elimina de la barra de dirección después de abrirlo. Los nombres y teléfonos no se muestran en la vista de otros clientes. Los datos se eliminan al salir, al pedir su borrado o al cumplir 24 horas en la fila. Las métricas conservan eventos sin nombre ni teléfono. El plazo de limpieza en segundo plano depende del intervalo de mantenimiento.
