@@ -4,7 +4,7 @@ Fila web para barberías que atienden por llegada. El barbero abre el panel en e
 
 ## Pruébala
 
-La demostración pública está en https://turno-listo.turno-listo.workers.dev. La portada explica la app; «Ver una fila de ejemplo» abre «Barbería La Esquina», donde cualquiera puede anotarse. Los datos de la demostración se borran a las 24 horas (ver [Demostración en Cloudflare Workers](#demostración-en-cloudflare-workers)).
+La demostración pública está en https://turno-listo.turno-listo.workers.dev. La portada explica la app; «Ver una fila de ejemplo» abre «Barbería La Esquina», donde cualquiera puede anotarse. Los datos de la demostración se borran a las 24 horas, y la fila vuelve sola a tener cuatro clientes de ejemplo (ver [Demostración en Cloudflare Workers](#demostración-en-cloudflare-workers)).
 
 ## Páginas
 
@@ -61,7 +61,7 @@ En Sites se usa el Worker de `dist/server/index.js` y un binding D1 llamado `DB`
 4. `node cloudflare-secrets.mjs https://<worker>.<subdominio>.workers.dev` genera y sube las claves del servidor. Las guarda en `.data/cloudflare-secretos.json`, que no se sube a Git. Respáldalo: perder `TURNO_PASSWORD_PEPPER` bloquea todas las cuentas.
 5. `node --use-system-ca cloudflare-demo.mjs` crea «Barbería La Esquina» en `/b/barberia-demo` con cuatro clientes de ejemplo. El correo y la contraseña del panel quedan en el mismo archivo.
 
-Para publicar cambios basta con repetir el paso 3. Los turnos se borran a las 24 horas; vuelve a ejecutar el paso 5 para llenar otra vez la fila. El enlace es público: cualquiera puede anotarse, así que úsalo solo para demostraciones.
+Para publicar cambios basta con repetir el paso 3. Los turnos se borran a las 24 horas. La fila se rellena sola: `wrangler.toml` define `TURNO_DEMO_SLUG = "barberia-demo"`, y con esa variable el mantenimiento de cada minuto completa la fila de esa barbería hasta cuatro clientes de ejemplo (sin WhatsApp, para que ningún aviso salga a un número real). Solo agrega a los que faltan y no escribe nada si la fila ya tiene cuatro. Sin la variable, como en la producción privada, no se rellena nada. El enlace es público: cualquiera puede anotarse, así que úsalo solo para demostraciones.
 
 Al actualizar la demo anterior se descarta su fila de ejemplo y se crea una cuenta desde el panel. Cada barbería tiene un enlace `/b/su-nombre` y su cuenta usa correo y contraseña. La contraseña se guarda con PBKDF2-SHA256 y sal aleatoria. Node local usa 600 000 iteraciones sin secreto adicional. El Worker usa HMAC-SHA256 con un secreto del servidor antes de PBKDF2 con 100 000 iteraciones, el límite de su entorno. Las sesiones caducan a los siete días.
 

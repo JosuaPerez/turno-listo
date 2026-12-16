@@ -14,3 +14,7 @@ migrations_dir = "drizzle"
 # Limpieza de filas y avisos aunque nadie tenga la app abierta.
 [triggers]
 crons = ["* * * * *"]
+
+# Barbería de muestra cuya fila el mantenimiento rellena sola (ver README). Solo en esta demo.
+[vars]
+TURNO_DEMO_SLUG = "barberia-demo"
