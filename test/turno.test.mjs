@@ -1250,6 +1250,44 @@ test('el mantenimiento sigue con las demás barberías si una falla', async (t) 
   assert.equal(entry.error.message, 'JSON dañado');
 });
 
+test('la demo vuelve a tener 4 clientes de ejemplo y las barberías reales no se tocan', async () => {
+  const repo = localRepository(mkdtempSync(tmpdir() + '/turno-demo-'));
+  for (const slug of ['barberia-demo', 'real'])
+    await repo.createAccount(
+      { slug, email: slug + '@example.test', hash: 'x' },
+      newShop(slug, slug),
+    );
+  const env = { TURNO_DEMO_SLUG: 'barberia-demo' };
+  await maintain(repo, env);
+  const demo = await repo.shop('barberia-demo').read();
+  assert.deepEqual(
+    demo.queue.map((/** @type {any} */ t) => t.name),
+    ['Juan Pérez', 'Luis Gómez', 'Carlos Díaz', 'Miguel Santos'],
+  );
+  // Sin WhatsApp: los avisos de la demo nunca salen hacia números de verdad.
+  assert.ok(demo.queue.every((/** @type {any} */ t) => !t.phone && t.serviceId === 'corte'));
+  assert.equal((await repo.shop('real').read()).queue.length, 0);
+  // Llena solo lo que falta, sin repetir a quien sigue esperando, y no escribe si ya está llena.
+  demo.queue = demo.queue.slice(2);
+  demo.revision++;
+  assert.ok(await repo.shop('barberia-demo').write(demo, demo.revision - 1));
+  await maintain(repo, env);
+  const refilled = await repo.shop('barberia-demo').read();
+  assert.deepEqual(
+    refilled.queue.map((/** @type {any} */ t) => t.name),
+    ['Carlos Díaz', 'Miguel Santos', 'Juan Pérez', 'Luis Gómez'],
+  );
+  await maintain(repo, env);
+  assert.equal((await repo.shop('barberia-demo').read()).revision, refilled.revision);
+  // Sin la variable (la producción privada) no se rellena nada.
+  await maintain(repo, {});
+  refilled.queue = [];
+  refilled.revision++;
+  await repo.shop('barberia-demo').write(refilled, refilled.revision - 1);
+  await maintain(repo, {});
+  assert.equal((await repo.shop('barberia-demo').read()).queue.length, 0);
+});
+
 test('un rechazo de WhatsApp se registra sin teléfono ni nombre', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const env = {

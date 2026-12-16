@@ -1,5 +1,5 @@
 // Crea la barbería de muestra en el Worker desplegado (si no existe) y la llena con clientes
-// de ejemplo. Vuelve a ejecutarlo cuando la fila se vacíe: los turnos se borran a las 24 horas.
+// de ejemplo. Después, el mantenimiento del Worker rellena la fila solo (TURNO_DEMO_SLUG en wrangler.toml).
 // Necesita .data/cloudflare-secretos.json, creado por cloudflare-secrets.mjs.
 // Uso: node --use-system-ca cloudflare-demo.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
