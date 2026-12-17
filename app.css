@@ -750,12 +750,206 @@ summary {
 .stats-table th {
   color: var(--dim);
 }
-@media (min-width: 900px) {
+/* Fila: en el celular va sillones, avisos, espera y agregar, en ese orden. */
+.queue-layout {
+  display: flex;
+  flex-direction: column;
+}
+.queue-main,
+.queue-side {
+  display: contents;
+}
+#chairs {
+  order: 1;
+}
+#noticeCard {
+  order: 2;
+}
+.queue-side > .card:last-child {
+  order: 3;
+}
+.add-card {
+  order: 4;
+}
+@media (min-width: 520px) {
+  #dayChips {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    margin-inline: 0;
+    overflow: visible;
+  }
+  .day-chip span {
+    min-width: 0;
+  }
+}
+/* Tablet y computadora: el panel aprovecha el ancho y las pestañas suben arriba. */
+@media (min-width: 760px) {
+  .admin-page {
+    --tabs-height: 0px;
+  }
+  .admin-page header,
+  .admin-page main,
+  .admin-page footer {
+    max-width: 1200px;
+    padding-inline: 32px;
+  }
+  .admin-page main {
+    padding-top: 16px;
+  }
+  #controls:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
+  #controls > * {
+    order: 2;
+  }
+  #controls > .panel-header {
+    order: 0;
+  }
+  #controls > .panel-bottom {
+    order: 1;
+    position: sticky;
+    top: 0;
+    inset: auto;
+    min-height: 0;
+    margin: 0 0 20px;
+    padding: 0;
+    background: var(--bg);
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-tabs {
+    display: flex;
+    gap: 8px;
+  }
+  .panel-tabs button {
+    padding: 12px 16px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    font-size: 15px;
+  }
+  .panel-tabs button[aria-selected='true'] {
+    border-top: 0;
+    border-bottom-color: var(--red);
+    font-weight: 600;
+  }
+  .admin-page .panel-title {
+    display: none;
+  }
+  .admin-page .card {
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  /* Fila: sillones y «Agregar sin celular» a la izquierda, la espera a la derecha. */
   .queue-layout {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
     align-items: start;
+  }
+  .queue-main,
+  .queue-side {
+    display: block;
+  }
+  .metrics {
+    grid-auto-columns: minmax(0, 200px);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .metric-tile {
+    padding: 12px 16px;
+  }
+  .metric-tile span {
+    font-size: 13px;
+  }
+  .metric-tile strong {
+    font-size: 24px;
+  }
+  .add-row input,
+  .add-row select,
+  .add-row button {
+    padding-inline: 12px;
+    font-size: 15px;
+  }
+  .add-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .add-row label:first-child {
+    grid-column: 1 / -1;
+  }
+  .add-row .chairField {
+    grid-column: 1;
+  }
+  .add-row .chairField:not([hidden]) + button {
+    grid-column: 2;
+  }
+  /* Compartir: el QR a la izquierda y lo que se hace con él a la derecha. */
+  .share-card {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    column-gap: 40px;
+    align-content: center;
+    text-align: left;
+  }
+  .share-card > * {
+    grid-column: 2;
+  }
+  .share-card .qr {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    width: 280px;
+  }
+  .share-card .actions {
+    justify-content: flex-start;
+  }
+  .share-card #printPoster {
+    justify-self: start;
+  }
+  /* Resumen: hoy y la semana lado a lado; las tablas a todo el ancho. */
+  #stats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 16px;
+    align-items: start;
+  }
+  #stats > .card:has(table) {
+    grid-column: 1 / -1;
+  }
+  .stats-tiles {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+  }
+  /* Ajustes: las secciones en dos columnas, con campos cortos para valores cortos. */
+  #settings {
+    columns: 2;
+    column-gap: 16px;
+  }
+  #settings > .settings-section,
+  #settings > .feedback {
+    break-inside: avoid;
+  }
+  #settings input[type='number'] {
+    max-width: 120px;
+  }
+  #settings fieldset:not(#hoursDays) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
+  #settings fieldset legend {
+    width: 100%;
+  }
+  #accountSection {
+    max-width: calc(50% - 8px);
+  }
+  /* Entrar, crear cuenta y nueva contraseña: una columna centrada. */
+  #accessHeading,
+  #admin > .lock,
+  #resetView {
+    max-width: 440px;
+    margin-inline: auto;
   }
 }
 
