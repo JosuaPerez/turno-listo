@@ -44,11 +44,9 @@
   <div id="todaySummary" class="metrics"></div>
   <div class="qr-banner card" id="qrBanner" hidden><strong>Comparte tu QR</strong><button id="showQr" type="button" class="secondary">Ver QR</button><button id="dismissQr" type="button" class="icon secondary" aria-label="Cerrar aviso del QR">×</button></div>
   <div class="queue-layout">
-   <div id="chairs" class="chairs"></div>
-   <div>
-    <section class="card notice-card" id="noticeCard" hidden><h2>Avisos por WhatsApp</h2><ul id="notices" class="list"></ul></section>
-    <section class="card"><h2 id="queueHeading">En espera</h2><ul id="queue" class="list"></ul></section>
-    <section class="card"><h2>Agregar sin celular</h2><form id="add">
+   <div class="queue-main">
+    <div id="chairs" class="chairs"></div>
+    <section class="card add-card"><h2>Agregar sin celular</h2><form id="add">
      <div class="add-row">
       <label><span>Nombre</span><input name="name" required minlength="2" maxlength="60"></label>
       <label><span>Servicio</span><select name="serviceId" required></select></label>
@@ -57,6 +55,10 @@
      </div>
      <details class="optional-phone"><summary>+ WhatsApp</summary><label>WhatsApp (opcional)<input name="phone" type="tel" maxlength="24"></label></details>
     </form></section>
+   </div>
+   <div class="queue-side">
+    <section class="card notice-card" id="noticeCard" hidden><h2>Avisos por WhatsApp</h2><ul id="notices" class="list"></ul></section>
+    <section class="card"><h2 id="queueHeading">En espera</h2><ul id="queue" class="list"></ul></section>
    </div>
   </div>
   <div id="nextBar" class="panel-dock next-bar" aria-label="Llamar al siguiente" hidden></div>
