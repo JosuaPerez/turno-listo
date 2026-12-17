@@ -997,45 +997,57 @@ summary {
   }
 }
 
-/* Portada (/): explica la app a quien llega sin el enlace de una barbería. */
+/* Portada (/): explica la app a quien llega sin el enlace de una barbería.
+   El ticket amarillo es lo único con color fuerte; todo lo demás va en la tinta y el gris de la app.
+   Medidas en múltiplos de 4. */
+.landing main {
+  padding-top: 32px;
+  padding-bottom: 48px;
+}
 .landing-hero h1 {
-  font-size: clamp(38px, 9vw, 64px);
+  font-size: clamp(40px, 9vw, 64px);
   max-width: 15ch;
+  margin: 0 0 20px;
 }
 .landing-ticket {
-  margin: 34px 0 44px;
+  margin: 40px 0 48px;
 }
 .landing-ticket .hero {
   max-width: 500px;
+  padding: 24px 32px 28px;
   transform: rotate(-1.5deg);
+}
+.landing-ticket .tag {
+  padding: 4px 12px;
+  font-weight: 600;
 }
 .landing-fake-button {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
   margin-top: 16px;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: 10px;
   background: var(--ink);
   color: #fff;
-  font-weight: 730;
+  font-weight: 600;
 }
 .landing-ticket figcaption {
-  margin-top: 14px;
+  margin-top: 16px;
   color: var(--dim);
   font-size: 14px;
-  max-width: 42ch;
+  max-width: 44ch;
 }
 .landing-steps ol {
   list-style: none;
-  margin: 0 0 30px;
+  margin: 0 0 32px;
   padding: 0;
   counter-reset: paso;
 }
 .landing-steps li {
   counter-increment: paso;
   display: grid;
-  grid-template-columns: 52px 1fr;
+  grid-template-columns: 48px 1fr;
   column-gap: 12px;
   padding: 16px 0;
   border-top: 1px solid var(--border);
@@ -1049,16 +1061,65 @@ summary {
   color: var(--red);
 }
 .landing-steps h3 {
-  margin: 4px 0 4px;
+  margin: 4px 0;
   font-size: 18px;
 }
 .landing-steps p {
   margin: 0;
   color: var(--dim);
 }
+.landing-panel {
+  margin-bottom: 0;
+}
+.landing-panel .list li {
+  padding: 8px 0;
+}
 .landing-close {
-  margin-top: 30px;
+  margin-top: 40px;
 }
 .landing-close .sub {
   max-width: 52ch;
+  margin: 0 0 20px;
+}
+.landing footer {
+  font-size: 14px;
+}
+/* En computadora: el texto a la izquierda y el ticket a la derecha, a la misma altura. */
+@media (min-width: 960px) {
+  .landing header,
+  .landing main,
+  .landing footer {
+    max-width: 1120px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .landing main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 64px;
+    align-items: center;
+  }
+  .landing-hero,
+  .landing-ticket {
+    grid-row: 1;
+    min-height: min(560px, calc(100svh - 160px));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .landing-ticket {
+    margin: 0;
+    align-items: flex-start;
+  }
+  .landing-ticket .hero {
+    width: 100%;
+  }
+  .landing main > section:not(.landing-hero) {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: 720px;
+  }
+  .landing-steps {
+    margin-top: 48px;
+  }
 }
