@@ -312,6 +312,7 @@ export function startClient() {
     history.replaceState(null, '', url);
   }
   $('client').hidden = false;
+  document.body.classList.add('client-page');
   $form('join').onsubmit = (e) => {
     e.preventDefault();
     const data = values($form('join'));

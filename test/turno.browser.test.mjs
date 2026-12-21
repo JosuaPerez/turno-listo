@@ -667,3 +667,36 @@ test('la portada explica la app y lleva al panel sin consultar ninguna barbería
   assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
   assert.deepEqual(errors, []);
 });
+
+test('en computadora el formulario del cliente queda al lado del ticket y en celular debajo', async (t) => {
+  const browser = await startBrowser(t);
+  if (!browser) return;
+  const base = await startServer(t);
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  await observe(page, errors);
+  const created = await page.request.post(base + '/api/v1/auth/register', {
+    data: {
+      name: 'Barbería Ancha',
+      slug: 'barberia-ancha',
+      email: 'ancha@example.test',
+      password: randomUUID(),
+    },
+  });
+  assert.equal(created.status(), 200);
+  await page.goto(base + '/b/barberia-ancha');
+  const form = page.locator('#join');
+  await form.waitFor();
+  const ticket = page.locator('#client .hero');
+  let a = await ticket.boundingBox(),
+    b = await form.boundingBox();
+  assert.ok(b.x >= a.x + a.width, 'En 1280 px el formulario va a la derecha del ticket');
+  assert.ok(b.y < a.y + a.height, 'y empieza a la altura del ticket');
+  await page.setViewportSize({ width: 360, height: 740 });
+  a = await ticket.boundingBox();
+  b = await form.boundingBox();
+  assert.ok(b.y >= a.y + a.height, 'En 360 px el formulario va debajo del ticket');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
+  assert.deepEqual(errors, []);
+});
