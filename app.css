@@ -1520,3 +1520,29 @@ summary {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Vista del cliente en tablet horizontal y computadora: el ticket a la
+   izquierda y el formulario o el turno propio al lado. */
+@media (min-width: 900px) {
+  .client-page header,
+  .client-page main,
+  .client-page footer {
+    max-width: 1080px;
+    padding-inline: 32px;
+  }
+  #client:has(> #join:not([hidden]), > #own:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+    grid-template-rows: repeat(8, auto) 1fr;
+    column-gap: 32px;
+    align-items: start;
+  }
+  #client > * {
+    grid-column: 1;
+  }
+  #client > #join,
+  #client > #own {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+}
