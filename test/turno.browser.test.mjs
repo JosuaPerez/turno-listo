@@ -714,3 +714,83 @@ test('en computadora el formulario del cliente queda al lado del ticket y en cel
   assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
   assert.deepEqual(errors, []);
 });
+
+test('en un celular los campos no acercan la página, los botones no quedan marcados y la muesca no tapa nada', async (t) => {
+  const browser = await startBrowser(t);
+  if (!browser) return;
+  const base = await startServer(t);
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 740 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  const errors = [];
+  await observe(page, errors);
+  await page.goto(base + '/barbero');
+  // El enlace solo acepta minúsculas: el teclado no debe poner la primera letra en mayúscula.
+  assert.equal(await page.locator('#register [name=slug]').getAttribute('autocapitalize'), 'none');
+  const created = await page.request.post(base + '/api/v1/auth/register', {
+    data: {
+      name: 'Barbería Móvil',
+      slug: 'barberia-movil',
+      email: 'movil@example.test',
+      password: randomUUID(),
+    },
+  });
+  assert.equal(created.status(), 200);
+  await page.goto(base + '/barbero');
+  await page.locator('#onboarding').waitFor();
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Omitir por ahora' }).click();
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await page.locator('#onboarding').waitFor({ state: 'hidden' });
+  await tab(page, 'Ajustes');
+  await page.locator('#serviceSection summary').click();
+  await page.locator('#serviceSettings input').first().waitFor();
+  // iOS acerca la página al tocar un campo con letra de menos de 16 px.
+  assert.deepEqual(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('input:not([type=checkbox], [type=radio]), select')]
+        .map((el) => /** @type {HTMLInputElement | HTMLSelectElement} */ (el))
+        .filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16)
+        .map((field) => field.name || field.id || field.getAttribute('aria-label')),
+    ),
+    [],
+  );
+  for (const name of ['Fila', 'Compartir', 'Resumen', 'Ajustes']) {
+    await tab(page, name);
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      name + ' no se desborda en 360 px',
+    );
+  }
+  // Con muesca y barra de inicio, el contenido y las pestañas quedan dentro de la zona segura.
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { top: 0, left: 47, right: 47, bottom: 34 },
+  });
+  const safe = await page.evaluate(() => {
+    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+    return {
+      cover: document
+        .querySelector('meta[name=viewport]')
+        .getAttribute('content')
+        .includes('viewport-fit=cover'),
+      brand: box('.brand').left >= 47,
+      tabs: box('.panel-tabs').left >= 47 && box('.panel-tabs').right <= innerWidth - 47,
+      bottom: box('.panel-tabs').bottom <= innerHeight - 34,
+    };
+  });
+  assert.deepEqual(safe, { cover: true, brand: true, tabs: true, bottom: true });
+
+  await page.goto(base + '/b/barberia-movil');
+  const button = page.locator('.join-submit');
+  await button.waitFor();
+  const color = () => button.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const before = await color();
+  // Tras un toque el navegador deja :hover puesto; en pantallas táctiles no debe verse.
+  await button.hover();
+  assert.equal(await color(), before);
+  assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
+  assert.deepEqual(errors, []);
+});
