@@ -98,6 +98,16 @@ function renderChoices(s) {
     }),
   );
 }
+/**
+ * Título del ticket para quien ya está en la fila: su turno, no el del próximo en anotarse.
+ * @param {import('./types.js').OwnTicketView} own
+ */
+function ownHeadline(own) {
+  if (own.status === 'called') return '¡Te toca!';
+  if (own.status === 'serving') return 'Estás en el sillón';
+  const place = own.ahead ? 'Hay ' + own.ahead + ' antes que tú' : 'Eres el siguiente';
+  return own.range?.[1] ? place + ' · espera aprox. ' + waitLabel(own.range) : place;
+}
 /** @param {import('./types.js').PublicView} s */
 function publicRender(s) {
   publicState = s;
@@ -138,19 +148,23 @@ function publicRender(s) {
   msg('tag', !s.open ? 'Pausada' : occupied ? 'Atendiendo' : 'Disponible');
   msg(
     'headline',
-    !s.open
-      ? 'Por ahora no recibimos turnos'
-      : s.range[1] > 0
-        ? 'Hay ' + s.ahead + ' antes que tú' + ' · espera aprox. ' + waitLabel(s.range)
-        : 'Puedes pasar ahora',
+    s.own
+      ? ownHeadline(s.own)
+      : !s.open
+        ? 'Por ahora no recibimos turnos'
+        : s.range[1] > 0
+          ? 'Hay ' + s.ahead + ' antes que tú' + ' · espera aprox. ' + waitLabel(s.range)
+          : 'Puedes pasar ahora',
   );
   msg(
     'detail',
-    !s.open
-      ? 'Consulta más tarde o escríbenos por WhatsApp.'
-      : occupied
-        ? 'Anótate y consulta tu posición desde aquí.'
-        : 'Ahora mismo no hay nadie en la fila.',
+    s.own
+      ? 'Tu turno se actualiza solo en esta página.'
+      : !s.open
+        ? 'Consulta más tarde o escríbenos por WhatsApp.'
+        : occupied
+          ? 'Anótate y consulta tu posición desde aquí.'
+          : 'Ahora mismo no hay nadie en la fila.',
   );
   $form('join').hidden = !s.open || !!s.own;
   bookingOptions($form('join'), s);

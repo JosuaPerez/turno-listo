@@ -157,6 +157,8 @@ export interface OwnTicketView {
   status: 'waiting' | 'called' | 'serving';
   /** Solo en espera. */
   position?: number;
+  /** Solo en espera: cuántos van delante, contando a quien está en el sillón. */
+  ahead?: number;
   /** Solo en espera. */
   range?: [number, number];
   /** Solo llamado o en el sillón: hasta cuándo puede presentarse. */

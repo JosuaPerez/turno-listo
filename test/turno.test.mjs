@@ -12,6 +12,7 @@ import { localRepository } from '../local-db.mjs';
 import { predict, range, serviceMinutes, record } from '../estimates.mjs';
 import { validHours, reception, summarize } from '../stats.mjs';
 import { resolveNoShow } from '../queue.mjs';
+import { publicView } from '../views.mjs';
 import { makePassword, verifyPassword, digest, secretMatches } from '../auth.mjs';
 
 // Las pruebas arman turnos, historial y repositorios con solo los campos que usa cada caso.
@@ -54,6 +55,22 @@ test('no aprende de cortes de pocos segundos: un toque de prueba no deja la espe
   // Menos de un cuarto de lo configurado no cuenta; los cortes reales siguen enseñando.
   for (const minutes of [20, 25, 30, 7]) served(minutes);
   assert.equal(serviceMinutes(s, 'corte', 'principal', 30), 25);
+});
+
+test('cada cliente ve cuántos tiene delante sin contarse a sí mismo', () => {
+  const s = newShop('prueba', 'Prueba');
+  const turn = (/** @type {string} */ token, /** @type {string | null} */ chairId = null) =>
+    fake({ token, serviceId: 'corte', minutes: 30, chairId });
+  const ahead = (/** @type {string} */ token) => publicView(s, token).own?.ahead;
+  s.queue = [turn('a'), turn('b')];
+  assert.deepEqual([ahead('a'), ahead('b')], [0, 1]);
+  // Quien está en el sillón también va delante; quien aún no se anota los cuenta a todos.
+  s.active.principal = { ...turn('x'), started: Date.now() };
+  assert.deepEqual([ahead('a'), ahead('b'), publicView(s, '').ahead], [1, 2, 3]);
+  // Con barbero elegido no cuentan ni la fila ni el sillón de otro barbero.
+  s.chairs.push({ id: 'dos', name: 'Sillón 2' });
+  s.queue = [turn('a', 'principal'), turn('c', 'dos')];
+  assert.deepEqual([ahead('a'), ahead('c')], [1, 0]);
 });
 
 test('hash de Cloudflare usa un secreto separado y mantiene compatibilidad local', async () => {

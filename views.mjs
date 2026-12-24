@@ -25,11 +25,14 @@ export function publicView(s, token) {
     range: estimate(c.id),
   }));
   const activeChair = active ? s.chairs.find((c) => s.active[c.id] === active) : null;
+  const position = t
+    ? s.queue.filter((v) => !t.chairId || !v.chairId || v.chairId === t.chairId).indexOf(t) + 1
+    : 0;
   /** @type {import('./types.js').OwnTicketView | null} */
   const own = t
     ? {
-        position:
-          s.queue.filter((v) => !t.chairId || !v.chairId || v.chairId === t.chairId).indexOf(t) + 1,
+        position,
+        ahead: position - 1 + (t.chairId ? Number(!!s.active[t.chairId]) : activeTickets(s).length),
         range: range(predict(s, t)),
         status: 'waiting',
         chairId: t.chairId ?? null,

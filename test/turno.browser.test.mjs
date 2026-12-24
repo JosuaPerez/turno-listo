@@ -509,6 +509,7 @@ test(
       releasePoll();
     }
     await text(client, '#ownText', '¡Te toca! Pasa a la barbería.');
+    assert.equal(await client.locator('#headline').textContent(), '¡Te toca!');
     await text(barber, '#chairs', 'En camino');
     // A new entry on the customer side must reach the barber after the mutation.
     const second = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -520,6 +521,7 @@ test(
     await nextForm.locator('[name=consent]').check();
     await nextForm.getByRole('button', { name: 'Anotarme' }).click();
     await text(second, '#ownText', 'Posición 1');
+    await text(second, '#headline', 'Hay 1 antes que tú · espera aprox.');
     assert.equal(await second.locator('#onWay').isVisible(), true);
     await text(barber, '#queue', 'Otra Persona');
 
@@ -543,6 +545,7 @@ test(
       // capturePanels ya empieza el corte cuando saca capturas; aquí lo hacemos sin ellas.
       await barber.getByRole('button', { name: 'Llegó · Empezar corte' }).click();
       await text(client, '#ownText', 'En el sillón');
+      assert.equal(await client.locator('#headline').textContent(), 'Estás en el sillón');
       assert.equal(await client.locator('#ownOnWay').isVisible(), false);
     }
     assert.equal(await client.locator('#ownOnWay').getAttribute('role'), 'status');
@@ -697,6 +700,17 @@ test('en computadora el formulario del cliente queda al lado del ticket y en cel
   b = await form.boundingBox();
   assert.ok(b.y >= a.y + a.height, 'En 360 px el formulario va debajo del ticket');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  // Quien ya está en la fila no debe leer que se anote ni contarse entre los que van delante.
+  await form.getByLabel('Nombre', { exact: true }).fill('Ana');
+  await form.getByLabel('WhatsApp', { exact: true }).fill('8095550100');
+  await form.getByLabel(/^Acepto que la barbería/).check();
+  await form.getByRole('button', { name: 'Anotarme', exact: true }).click();
+  await page.locator('#own').waitFor();
+  assert.equal(
+    await page.locator('#detail').textContent(),
+    'Tu turno se actualiza solo en esta página.',
+  );
+  assert.equal(await page.locator('#headline').textContent(), 'Eres el siguiente');
   assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
   assert.deepEqual(errors, []);
 });
