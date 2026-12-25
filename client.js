@@ -85,7 +85,8 @@ function renderChoices(s) {
       radio.checked = c.id === chosen;
       const caption = element('span'),
         status = /** @type {Record<string, string | undefined>} */ ({
-          libre: 'Libre ahora',
+          // Con gente esperando a que la llamen, «Libre ahora» contradice la espera de abajo.
+          libre: c.range[1] ? undefined : 'Libre ahora',
           ocupado: 'Ocupado',
           pausa: 'En pausa',
         })[c.state];
@@ -117,7 +118,13 @@ function publicRender(s) {
   msg(
     'publicHours',
     s.hours.enabled
-      ? s.hours.days.map((d) => weekdays[d]).join(', ') + ' · ' + s.hours.from + ' a ' + s.hours.to
+      ? (s.hours.days.length === 7
+          ? 'Todos los días'
+          : s.hours.days.map((d) => weekdays[d]).join(', ')) +
+          ' · ' +
+          s.hours.from +
+          ' a ' +
+          s.hours.to
       : 'Consulta la disponibilidad de hoy en la fila.',
   );
   $('publicServices').replaceChildren(

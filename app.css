@@ -352,6 +352,7 @@ select {
   width: 100%;
 }
 input[type='checkbox'] {
+  flex: none;
   width: 20px;
   min-height: 20px;
   accent-color: var(--blue);
@@ -713,15 +714,67 @@ summary {
   gap: 6px;
   margin-bottom: 8px;
 }
-.chair-editor {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  gap: 6px;
+/* El nombre va en su propia línea; todo en una sola fila cuando la sección es ancha. */
+#chairSection,
+#serviceSection,
+#wizardChairs,
+#wizardServices {
+  container-type: inline-size;
 }
+.editor-list {
+  row-gap: 16px;
+}
+.chair-editor,
 .service-editor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px 63px 44px;
-  gap: 5px;
+  gap: 6px;
+}
+.chair-editor {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+.service-editor {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+}
+.chair-editor > :first-child,
+.service-editor > :first-child {
+  grid-column: 1 / -1;
+}
+.service-editor {
+  align-items: end;
+}
+.unit {
+  margin: 0;
+  gap: 2px;
+  color: var(--dim);
+  font-size: 0.75rem;
+}
+.service-editor.editor-head {
+  display: none;
+}
+@container (min-width: 460px) {
+  .service-editor.editor-head {
+    display: grid;
+  }
+  .unit span {
+    display: none;
+  }
+  .editor-list {
+    row-gap: 6px;
+  }
+  .chair-editor {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+  }
+  .service-editor {
+    grid-template-columns: minmax(0, 1fr) 60px 92px 44px;
+  }
+  .chair-editor > :first-child,
+  .service-editor > :first-child {
+    grid-column: auto;
+  }
+}
+.service-editor > button,
+.chair-editor > button {
+  padding-block: 0;
 }
 .service-editor input,
 .chair-editor input {
@@ -742,13 +795,19 @@ summary {
 }
 .arrival-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(min-content, 1fr);
   align-items: end;
   gap: 10px;
 }
 .arrival-row label,
 .hours-row label {
   font-size: 0.84rem;
+}
+.hours-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.hours-row input {
+  min-width: 0;
 }
 #dayChips {
   display: grid;
@@ -807,6 +866,19 @@ summary {
 }
 .stats-table th {
   color: var(--dim);
+}
+/* En pantallas muy estrechas la tabla se aprieta para que quepan montos de siete cifras. */
+@media (max-width: 359px) {
+  .stats-table {
+    font-size: 0.7rem;
+  }
+  .stats-table th,
+  .stats-table td {
+    padding-inline: 2px;
+  }
+  .hours-row input {
+    padding-inline: 8px;
+  }
 }
 /* Fila: en el celular va sillones, avisos, espera y agregar, en ese orden. */
 .queue-layout {
@@ -1141,9 +1213,6 @@ summary {
   align-items: center;
 }
 
-.chair-editor {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
-}
 #chairChoices {
   margin-block: 12px;
 }
@@ -1158,6 +1227,7 @@ summary {
   cursor: pointer;
 }
 .chair-choice input {
+  flex: none;
   width: 20px;
   min-height: 20px;
   accent-color: var(--blue);
@@ -1171,8 +1241,8 @@ summary {
   color: var(--dim);
 }
 .choice-state {
-  display: inline-block !important;
-  margin: 2px 6px 2px 0;
+  width: fit-content;
+  margin: 2px 0;
   padding: 0 5px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -1189,6 +1259,7 @@ summary {
   gap: 4px 8px;
 }
 .queue-badge {
+  width: fit-content;
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 1px 6px;
@@ -1214,10 +1285,12 @@ summary {
   margin: 3px 0;
   font-size: 0.85rem;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+}
+.promo {
+  margin: 3px 0;
+  color: var(--blue);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
 }
 
 @media print and (max-width: 400px) {

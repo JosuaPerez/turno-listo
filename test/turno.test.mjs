@@ -452,6 +452,26 @@ test('las estadísticas cuentan quién avisó que venía y quién llegó', (t) =
   assert.doesNotMatch(empty.message, /Avisaron/);
 });
 
+test('el resumen por barbero cuenta solo la semana y el mensaje usa el singular', () => {
+  const now = Date.parse('2026-11-12T18:00:00Z'); // jueves
+  const s = newShop('semana', 'Semana');
+  s.chairs.push({ id: 'dos', name: 'Yefri' });
+  const cut = { outcome: 'served', serviceId: 'corte', chairId: 'principal', price: 500 };
+  s.history.push(
+    { ...cut, at: Date.parse('2026-11-08T15:00:00Z'), minutes: 90 }, // domingo anterior
+    { ...cut, at: now - 1000, minutes: 20 },
+    { ...cut, at: now - 1000, outcome: 'no-show', minutes: 0, price: null },
+  );
+  const stats = summarize(s, now);
+  assert.deepEqual(stats.chairs, [
+    { name: s.chairs[0].name, count: 1, revenue: 500, avg: 20 },
+    { name: 'Yefri', count: 0, revenue: null, avg: null },
+  ]);
+  assert.match(stats.message, /^Esta semana atendiste 1 cliente\. /);
+  s.history.push({ ...cut, at: now - 500, minutes: 20 });
+  assert.match(summarize(s, now).message, /^Esta semana atendiste 2 clientes\. /);
+});
+
 test('WhatsApp automático confirma éxito y ofrece modo manual ante rechazo o timeout', async () => {
   const env = {
     WA_ACCESS_TOKEN: crypto.randomUUID(),
