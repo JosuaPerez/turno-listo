@@ -867,6 +867,11 @@ summary {
 .stats-table th {
   color: var(--dim);
 }
+/* El ancho de la letra cambia en cada celular: si la tabla no cabe, se desliza ella y no la página. */
+#stats .card:has(table) {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
 /* En pantallas muy estrechas la tabla se aprieta para que quepan montos de siete cifras. */
 @media (max-width: 359px) {
   .stats-table {
