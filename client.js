@@ -109,6 +109,37 @@ function ownHeadline(own) {
   const place = own.ahead ? 'Hay ' + own.ahead + ' antes que tú' : 'Eres el siguiente';
   return own.range?.[1] ? place + ' · espera aprox. ' + waitLabel(own.range) : place;
 }
+/** @type {import('./types.js').OwnTicketView | null | undefined} Lo último que el cliente vio de su turno. */
+let seen;
+/**
+ * Mueve el ticket en los dos momentos que importan: avanzas en la fila o te toca.
+ * Con la página en segundo plano no hace nada; al volver, compara con lo último que viste.
+ */
+function animateProgress() {
+  if (document.hidden) return;
+  const before = seen,
+    now = publicState?.own;
+  seen = now;
+  if (before?.status !== 'waiting' || !now) return;
+  const called = now.status === 'called';
+  if (!called && !(now.status === 'waiting' && (now.ahead ?? 0) < (before.ahead ?? 0))) return;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (called && !still)
+    // Un solo latido, algo más largo de lo normal: pasa una vez por visita y tiene que notarse.
+    document
+      .querySelector('#client .hero')
+      ?.animate(
+        { transform: ['scale(1)', 'scale(1.03)', 'scale(1)'] },
+        { duration: 500, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' },
+      );
+  $('headline').animate(
+    {
+      opacity: [0, 1],
+      ...(!still && { transform: ['translateY(12px)', 'none'] }),
+    },
+    { duration: 250, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+  );
+}
 /** @param {import('./types.js').PublicView} s */
 function publicRender(s) {
   publicState = s;
@@ -236,6 +267,7 @@ function publicRender(s) {
       s.phone +
       '?text=' +
       encodeURIComponent('Hola, vi la fila de la barbería. ¿Puedo pasar?');
+  animateProgress();
 }
 /** @param {import('./types.js').PublicView} s */
 const publicStamp = (s) =>
@@ -381,6 +413,7 @@ export function startClient() {
     }
   };
   $('erase').onclick = () => publicChange({ action: 'erase' });
+  document.addEventListener('visibilitychange', animateProgress);
   refreshPublic();
   setInterval(refreshPublic, 5000);
 }

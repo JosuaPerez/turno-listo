@@ -2,4 +2,6 @@
 interface Window {
   cspViolations: string[];
   turnBeeps: number;
+  moves: string[];
+  look: (visible: boolean) => void;
 }

@@ -717,6 +717,129 @@ test('en computadora el formulario del cliente queda al lado del ticket y en cel
   assert.deepEqual(errors, []);
 });
 
+test('el ticket se anima solo cuando avanzas o te toca, y espera a que vuelvas a mirar', async (t) => {
+  const browser = await startBrowser(t);
+  if (!browser) return;
+  const base = await startServer(t);
+  const errors = [];
+  // El mismo turno en dos celulares: uno normal y otro que pide menos movimiento.
+  const open = async (reducedMotion) => {
+    const context = await browser.newContext({
+      viewport: { width: 320, height: 740 },
+      reducedMotion,
+    });
+    const page = await context.newPage();
+    await observe(page, errors);
+    await page.addInitScript(() => {
+      window.moves = [];
+      const original = Element.prototype.animate;
+      Element.prototype.animate = function (frames, options) {
+        const keys = new Set([frames].flat().flatMap(Object.keys));
+        keys.delete('easing');
+        window.moves.push((this.id || this.classList[1]) + ': ' + [...keys].sort().join(' '));
+        return original.call(this, frames, options);
+      };
+      let hidden = false;
+      Object.defineProperty(document, 'hidden', { get: () => hidden });
+      window.look = (visible) => {
+        hidden = !visible;
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+    });
+    await page.clock.install();
+    return page;
+  };
+  const page = await open('no-preference'),
+    calm = await open('reduce');
+  const post = async (path, data) => {
+    const reply = await page.request.post(base + path, { data });
+    assert.equal(reply.status(), 200, await reply.text());
+    return reply.json();
+  };
+  await post('/api/v1/auth/register', {
+    name: 'Barbería Viva',
+    slug: 'barberia-viva',
+    email: 'viva@example.test',
+    password: randomUUID(),
+  });
+  const agenda = (data) => post('/api/v1/agenda', data);
+  await agenda({ action: 'add', name: 'Uno', serviceId: 'corte' });
+  const { queue } = await agenda({ action: 'add', name: 'Dos', serviceId: 'corte' });
+  const { token } = await post('/api/v1/b/barberia-viva/fila', {
+    action: 'join',
+    name: 'Ana',
+    phone: '8095550100',
+    serviceId: 'corte',
+    consent: true,
+  });
+  const both = [page, calm];
+  // Adelanta el reloj hasta la próxima consulta y espera a que se pinte.
+  const poll = async (fragment) => {
+    for (const p of both) await p.clock.runFor(5000);
+    for (const p of both) await text(p, '#headline', fragment);
+  };
+  const moves = (p) => p.evaluate(() => window.moves.splice(0));
+
+  for (const p of both) await p.goto(base + '/b/barberia-viva?t=' + token);
+  for (const p of both) await text(p, '#headline', 'Hay 2 antes que tú');
+  for (const p of both) assert.deepEqual(await moves(p), [], 'al abrir la página no se mueve nada');
+
+  // Se anota alguien detrás: la página se repinta, pero tu lugar es el mismo.
+  const later = await agenda({ action: 'add', name: 'Detrás', serviceId: 'corte' });
+  const painted = page.waitForResponse((r) => r.url().endsWith('/estado'));
+  await poll('Hay 2 antes que tú');
+  await painted;
+  // Lo pasan delante de ti: retroceder tampoco se anima.
+  await agenda({
+    action: 'reorder',
+    id: later.queue.at(-1).id,
+    direction: 'first',
+    revision: later.revision,
+  });
+  await poll('Hay 3 antes que tú');
+  for (const p of both) assert.deepEqual(await moves(p), [], 'tu lugar no mejoró');
+  await agenda({ action: 'remove', id: later.queue.at(-1).id });
+  await poll('Hay 2 antes que tú');
+  for (const p of both) await moves(p);
+  await agenda({ action: 'remove', id: queue[0].id });
+  await poll('Hay 1 antes que tú');
+  assert.deepEqual(await moves(page), ['headline: opacity transform'], 'avanzar mueve el texto');
+  assert.deepEqual(await moves(calm), ['headline: opacity'], 'sin movimiento si lo pide');
+
+  // Avanza y le toca con el celular en otra cosa: el aviso espera a que vuelva.
+  for (const p of both) await p.evaluate(() => window.look(false));
+  await agenda({ action: 'remove', id: queue[1].id });
+  await poll('Eres el siguiente');
+  await agenda({ action: 'next', chairId: 'principal' });
+  await poll('¡Te toca!');
+  for (const p of both) assert.deepEqual(await moves(p), [], 'nadie está mirando');
+  for (const p of both) await p.evaluate(() => window.look(true));
+  assert.deepEqual(await moves(page), ['hero: transform', 'headline: opacity transform']);
+  assert.deepEqual(await moves(calm), ['headline: opacity']);
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    'el latido no desborda la página',
+  );
+
+  // Al terminar todo queda en su sitio, y volver a mirar no lo repite.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  for (const selector of ['.hero', '#headline'])
+    assert.deepEqual(
+      await page.locator(`#client ${selector}`).evaluate((el) => {
+        const { transform, opacity } = getComputedStyle(el);
+        return [transform, opacity];
+      }),
+      ['none', '1'],
+    );
+  await page.evaluate(() => {
+    window.look(false);
+    window.look(true);
+  });
+  assert.deepEqual(await moves(page), []);
+  for (const p of both) assert.deepEqual(await p.evaluate(() => window.cspViolations), []);
+  assert.deepEqual(errors, []);
+});
+
 test('en un celular los campos no acercan la página, los botones no quedan marcados y la muesca no tapa nada', async (t) => {
   const browser = await startBrowser(t);
   if (!browser) return;

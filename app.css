@@ -146,6 +146,10 @@ h2 {
   padding-top: 10px;
   border-top: 2px dashed #13213a55;
 }
+/* Aparte del <strong> para que al animarse no arrastre la línea punteada del ticket. */
+#headline {
+  display: block;
+}
 .hero p {
   margin: 8px 0 0;
 }
