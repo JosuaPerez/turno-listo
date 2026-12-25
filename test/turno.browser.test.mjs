@@ -666,7 +666,8 @@ test('la portada explica la app y lleva al panel sin consultar ninguna barbería
     [],
   );
   await page.getByRole('link', { name: 'Soy barbero' }).first().click();
-  await page.waitForURL(base + '/barbero');
+  // El panel agrega #fila apenas carga: solo importa la página.
+  await page.waitForURL((url) => url.pathname === '/barbero');
   await page.locator('#login').waitFor();
   assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
   assert.deepEqual(errors, []);
