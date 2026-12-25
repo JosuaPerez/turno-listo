@@ -141,6 +141,7 @@ export {
   button,
   element,
   api,
+  clockLabel,
   waitLabel,
   money,
   rd,

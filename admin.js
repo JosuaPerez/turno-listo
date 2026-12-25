@@ -13,6 +13,7 @@ import {
   element,
   button,
   rd,
+  clockLabel,
   bookingOptions,
   saves,
 } from './shared.js';
@@ -239,7 +240,7 @@ function tile(label, value) {
 /** @param {import('./types.js').AdminView} s */
 function renderMetrics(s) {
   const stats = s.stats;
-  const wait = stats.todayWait == null ? '—' : stats.todayWait + ' min';
+  const wait = stats.todayWait == null ? '—' : clockLabel(stats.todayWait);
   const revenue = hasPrices(s);
   $('todaySummary').replaceChildren(
     tile('Atendidos hoy', stats.today),
@@ -280,7 +281,7 @@ function renderMetrics(s) {
     for (const value of [service.name, service.count, service.avg ?? '—'])
       row.append(element('td', value));
   }
-  serviceCard.append(element('h3', 'Por servicio'), table);
+  serviceCard.append(element('h3', 'Por servicio · esta semana'), table);
   const peak = element('section', null, 'card');
   peak.append(element('h3', 'Hora pico'), element('p', stats.peakHour || 'Por calcular'));
   $('stats').replaceChildren(
@@ -296,20 +297,17 @@ function renderMetrics(s) {
     for (const label of ['Barbero', 'Atendidos', ...(revenue ? ['Ingresos'] : []), 'Min promedio'])
       head.append(element('th', label));
     const rows = table.createTBody();
-    for (const chair of s.chairs) {
-      const served = s.history.filter((e) => e.outcome === 'served' && e.chairId === chair.id),
-        row = rows.insertRow();
+    for (const chair of stats.chairs) {
+      const row = rows.insertRow();
       for (const value of [
         chair.name,
-        served.length,
-        ...(revenue ? [currency(served.reduce((sum, e) => sum + (e.price || 0), 0))] : []),
-        served.length
-          ? Math.round(served.reduce((sum, e) => sum + e.minutes, 0) / served.length)
-          : '—',
+        chair.count,
+        ...(revenue ? [currency(chair.revenue)] : []),
+        chair.avg ?? '—',
       ])
         row.append(element('td', value));
     }
-    card.append(element('h3', 'Por barbero'), table);
+    card.append(element('h3', 'Por barbero · esta semana'), table);
     $('stats').append(card);
   }
   // Solo aparece cuando alguien avisó: sin uso, una tarjeta en ceros no dice nada.
@@ -341,14 +339,13 @@ function iconButton(symbol, label, action) {
   return b;
 }
 
-/** @param {import('./types.js').AdminView} s */
-function newBadge(s) {
-  return element(
-    'span',
-    s.firstVisitMessage ? 'NUEVO · ' + s.firstVisitMessage : 'NUEVO',
-    'queue-badge assigned',
-  );
-}
+const newBadge = () => element('span', 'NUEVO', 'queue-badge assigned');
+/**
+ * La promo puede tener hasta 100 letras: va como texto, no dentro de la etiqueta.
+ * @param {import('./types.js').AdminView} s
+ */
+const promoNote = (s) =>
+  s.firstVisitMessage ? [element('p', 'Promo: ' + s.firstVisitMessage, 'promo')] : [];
 /** @param {import('./types.js').AdminView} s */
 function renderChairs(s) {
   $('chairs').replaceChildren(
@@ -392,8 +389,9 @@ function renderChairs(s) {
         return card;
       }
       card.append(element('p', t.name || 'Cliente sin nombre', 'chair-client'));
-      if (t.firstVisit) card.append(newBadge(s));
+      if (t.firstVisit) card.append(newBadge());
       if (!t.started && t.onWay) card.append(element('span', 'En camino', 'queue-badge on-way'));
+      if (t.firstVisit) card.append(...promoNote(s));
       if (t.note) card.append(element('p', t.note, 'turn-note'));
       const timing = element('div', null, 'chair-meta');
       timing.append(element('span', serviceName(s, t.serviceId), 'quiet'));
@@ -458,12 +456,13 @@ function renderQueue(s) {
           'queue-badge' + (t.chairId ? ' assigned' : ''),
         ),
       );
-    if (t.firstVisit) heading.append(newBadge(s));
+    if (t.firstVisit) heading.append(newBadge());
     if (t.onWay) heading.append(element('span', 'En camino', 'queue-badge on-way'));
     info.append(
       heading,
       element('small', serviceName(s, t.serviceId) + ' · ' + t.minutes + ' min'),
     );
+    if (t.firstVisit) info.append(...promoNote(s));
     if (t.note) info.append(element('p', t.note, 'turn-note'));
     const remove = iconButton('✕', 'Quitar a ' + t.name, () => change('remove', { id: t.id }));
     const controls = element('div', null, 'queue-actions');
@@ -581,7 +580,11 @@ function refreshTimers() {
       ? Math.floor((now - started) / 1000)
       : Math.ceil((Number(el.dataset.deadline) - now) / 1000);
     const seconds = Math.max(0, delta);
-    const clock = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    // Pasada una hora los segundos sobran: «5 h 17 min», no «317:04».
+    const clock =
+      seconds < 3600
+        ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+        : clockLabel(Math.floor(seconds / 60));
     el.textContent = started
       ? 'En atención · ' + clock
       : seconds
@@ -651,7 +654,16 @@ function addService(service = {}) {
   price.min = '0';
   price.max = '100000';
   price.step = '.01';
-  row.append(name, time, price, remove);
+  /**
+   * @param {string} title Visible solo cuando el nombre va en su propia línea.
+   * @param {HTMLInputElement} field
+   */
+  const unit = (title, field) => {
+    const label = element('label', null, 'unit');
+    label.append(element('span', title), field);
+    return label;
+  };
+  row.append(name, unit('Min', time), unit('Precio RD$', price), remove);
   $('serviceSettings').append(row);
 }
 

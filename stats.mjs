@@ -42,6 +42,11 @@ function estimatedRevenue(entries) {
     ? priced.reduce((sum, e) => sum + Math.round(/** @type {number} */ (e.price) * 100), 0) / 100
     : null;
 }
+/** @param {import('./types.js').HistoryEntry[]} entries */
+const averageMinutes = (entries) =>
+  entries.length
+    ? Math.round(entries.reduce((sum, e) => sum + e.minutes, 0) / entries.length)
+    : null;
 const rd = new Intl.NumberFormat('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /**
  * @param {import('./types.js').Shop} s
@@ -76,9 +81,16 @@ export function summarize(s, now = Date.now()) {
     return {
       name: service.name,
       count: entries.length,
-      avg: entries.length
-        ? Math.round(entries.reduce((sum, e) => sum + e.minutes, 0) / entries.length)
-        : null,
+      avg: averageMinutes(entries),
+    };
+  });
+  const chairs = s.chairs.map((chair) => {
+    const entries = served.filter((e) => e.chairId === chair.id);
+    return {
+      name: chair.name,
+      count: entries.length,
+      revenue: estimatedRevenue(entries),
+      avg: averageMinutes(entries),
     };
   });
   /** @type {Map<string, number>} */
@@ -104,7 +116,7 @@ export function summarize(s, now = Date.now()) {
   const message =
     'Esta semana atendiste ' +
     served.length +
-    ' clientes. ' +
+    (served.length === 1 ? ' cliente. ' : ' clientes. ') +
     (peakHour ? 'Tu hora pico fue ' + peakHour + '. ' : '') +
     (week_revenue === null ? '' : 'Ingresos estimados: RD$ ' + rd.format(week_revenue) + '. ') +
     'Clientes nuevos hoy: ' +
@@ -126,6 +138,7 @@ export function summarize(s, now = Date.now()) {
     week_revenue,
     week: served.length,
     services,
+    chairs,
     peakHour,
     noShows,
     exits,
