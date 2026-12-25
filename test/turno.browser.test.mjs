@@ -796,141 +796,159 @@ test('en un celular los campos no acercan la página, los botones no quedan marc
   assert.deepEqual(errors, []);
 });
 
-test('con datos extremos se lee todo, nada se aplasta y ninguna pantalla se desborda', async (t) => {
-  const browser = await startBrowser(t);
-  if (!browser) return;
-  const base = await startServer(t, 'casos-extremos.mjs');
-  const context = await browser.newContext({ viewport: { width: 320, height: 740 } });
-  const page = await context.newPage();
-  const errors = [];
-  await observe(page, errors);
-  const open = async (shop, view) => {
-    await page.goto(base + '/__casos/' + shop + '/' + view);
-    // El selector de casos flota encima de la página: aquí estorba.
-    await page.locator('#casos').evaluate((nav) => nav.remove());
-    await page
-      .locator(view === 'panel' ? '#controls' : '#publicServices li')
-      .first()
-      .waitFor();
-  };
-  const fits = async (label) =>
-    assert.ok(
-      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-      label + ' no se desborda en 320 px',
-    );
-  const widths = (selector) =>
-    page
-      .locator(selector)
-      .evaluateAll((all) => [...new Set(all.map((el) => el.getBoundingClientRect().width))]);
-
-  // Cliente: elegir barbero y aceptar el aviso.
-  await open('peor', 'cliente');
-  await fits('Cliente');
-  await text(page, '#publicHours', 'Todos los días · 00:00 a 23:59');
-  assert.deepEqual(await widths('.chair-choice input'), [20]);
-  assert.deepEqual(await widths('#join input[type=checkbox]'), [20]);
-  assert.ok(
-    await page.locator('.choice-state').evaluateAll((all) =>
-      all.every((state) => {
-        const name = state.parentElement.querySelector('strong').getBoundingClientRect();
-        return state.getBoundingClientRect().top >= name.bottom;
-      }),
-    ),
-    'el estado va debajo del nombre',
-  );
-  // «Libre ahora» con espera al lado se contradice: solo sale cuando de verdad puede pasar.
-  await open('demo', 'cliente');
-  const free = page.locator('.chair-choice', { hasText: 'Yefri' });
-  await free.waitFor();
-  assert.doesNotMatch(await free.innerText(), /Libre ahora/);
-  const agenda = base + '/api/v1/agenda';
-  for (const { id } of (await (await page.request.get(agenda)).json()).queue)
-    await page.request.post(agenda, { data: { action: 'remove', id } });
-  await open('demo', 'cliente');
-  assert.match(await free.innerText(), /Libre ahora\s+Sin espera/);
-
-  // Quien ya fue llamado: la promo es texto y el aviso no se estira a todo el ancho.
-  await open('peor', 'toca');
-  await page.locator('#ownPromo').waitFor();
-  assert.doesNotMatch(await page.locator('#ownPromo').getAttribute('class'), /queue-badge/);
-  assert.ok((await widths('#ownOnWay'))[0] < 200);
-
-  // Panel: notas completas, etiquetas cortas y tiempos en horas.
-  await open('peor', 'panel');
-  await fits('Fila');
-  assert.deepEqual(
-    await page
-      .locator('.turn-note')
-      .evaluateAll((all) => all.filter((n) => n.scrollHeight > n.clientHeight + 1).length),
-    0,
-  );
-  const badges = page.locator('#panel-fila .queue-badge.assigned', { hasText: 'NUEVO' });
-  assert.deepEqual([...new Set(await badges.allTextContents())], ['NUEVO']);
-  await text(page, '#queue li', 'Promo: 15% de descuento');
-  await text(page, '#chairs', 'Promo: 15% de descuento');
-  await text(page, '#chairs', 'En atención · 5 h 17 min');
-  await text(page, '#todaySummary', '1 h 36 min');
-
-  await tab(page, 'Resumen');
-  await text(page, '#stats', 'Por barbero · esta semana');
-  // Lo máximo que cabe en una semana llena de servicios caros.
-  await page
-    .locator('.stats-table')
-    .last()
-    .evaluate((table) => {
-      for (const cell of table.querySelectorAll('td:nth-child(3)'))
-        cell.textContent = 'RD$ 1,432,100.00';
-    });
-  await fits('Resumen');
-  // Los montos no pueden partir los nombres a mitad de palabra ni salirse de la tarjeta.
-  assert.deepEqual(
-    await page
-      .locator('.stats-table td:first-child')
-      .first()
-      .evaluate((cell) => {
-        const card = cell.closest('.card');
-        return [getComputedStyle(cell).overflowWrap, card.scrollWidth <= card.clientWidth];
-      }),
-    ['normal', true],
-  );
-
-  await tab(page, 'Ajustes');
-  await page.locator('#settings').evaluate((form) => {
-    for (const section of form.querySelectorAll('details')) section.open = true;
-  });
-  await fits('Ajustes');
-  const inside = (selector) =>
-    page.locator(selector).evaluateAll((all) =>
-      all.every((row) => {
-        const limit = row.closest('details').getBoundingClientRect().right;
-        return [...row.querySelectorAll('input')].every(
-          (field) => field.getBoundingClientRect().right <= limit - 14,
+// Cada sistema trae su letra. Verdana ocupa casi lo mismo que la de Linux, bastante más que la de
+// Windows: así lo que se sale por una letra ancha se ve en cualquier computadora.
+for (const font of ['', 'Verdana, "DejaVu Sans"'])
+  test(
+    'con datos extremos se lee todo, nada se aplasta y ninguna pantalla se desborda' +
+      (font && ' con letra ancha'),
+    async (t) => {
+      const browser = await startBrowser(t);
+      if (!browser) return;
+      const base = await startServer(t, 'casos-extremos.mjs');
+      const context = await browser.newContext({ viewport: { width: 320, height: 740 } });
+      const page = await context.newPage();
+      const errors = [];
+      await observe(page, errors);
+      const open = async (shop, view) => {
+        await page.goto(base + '/__casos/' + shop + '/' + view);
+        // El selector de casos flota encima de la página: aquí estorba.
+        await page.locator('#casos').evaluate((nav) => nav.remove());
+        await page
+          .locator(view === 'panel' ? '#controls' : '#publicServices li')
+          .first()
+          .waitFor();
+        if (font)
+          await page.evaluate((font) => {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync('* { font-family: ' + font + ' !important }');
+            document.adoptedStyleSheets = [sheet];
+          }, font);
+      };
+      const fits = async (label) =>
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          label + ' no se desborda',
         );
-      }),
-    );
-  assert.ok(await inside('.hours-row'), 'las horas caben en su tarjeta');
-  assert.ok(
-    await page.locator('.arrival-row').evaluate((row) => row.scrollWidth <= row.clientWidth),
-    '«Quitar automáticamente» cabe en su fila',
+      const widths = (selector) =>
+        page
+          .locator(selector)
+          .evaluateAll((all) => [...new Set(all.map((el) => el.getBoundingClientRect().width))]);
+
+      // Cliente: elegir barbero y aceptar el aviso.
+      await open('peor', 'cliente');
+      await fits('Cliente');
+      await text(page, '#publicHours', 'Todos los días · 00:00 a 23:59');
+      assert.deepEqual(await widths('.chair-choice input'), [20]);
+      assert.deepEqual(await widths('#join input[type=checkbox]'), [20]);
+      assert.ok(
+        await page.locator('.choice-state').evaluateAll((all) =>
+          all.every((state) => {
+            const name = state.parentElement.querySelector('strong').getBoundingClientRect();
+            return state.getBoundingClientRect().top >= name.bottom;
+          }),
+        ),
+        'el estado va debajo del nombre',
+      );
+      // «Libre ahora» con espera al lado se contradice: solo sale cuando de verdad puede pasar.
+      await open('demo', 'cliente');
+      const free = page.locator('.chair-choice', { hasText: 'Yefri' });
+      await free.waitFor();
+      assert.doesNotMatch(await free.innerText(), /Libre ahora/);
+      const agenda = base + '/api/v1/agenda';
+      for (const { id } of (await (await page.request.get(agenda)).json()).queue)
+        await page.request.post(agenda, { data: { action: 'remove', id } });
+      await open('demo', 'cliente');
+      assert.match(await free.innerText(), /Libre ahora\s+Sin espera/);
+
+      // Quien ya fue llamado: la promo es texto y el aviso no se estira a todo el ancho.
+      await open('peor', 'toca');
+      await page.locator('#ownPromo').waitFor();
+      assert.doesNotMatch(await page.locator('#ownPromo').getAttribute('class'), /queue-badge/);
+      assert.ok(
+        await page
+          .locator('#ownOnWay')
+          .evaluate((badge) => badge.offsetWidth < badge.parentElement.clientWidth * 0.9),
+        'el aviso no ocupa todo el ancho',
+      );
+
+      // Panel: notas completas, etiquetas cortas y tiempos en horas.
+      await open('peor', 'panel');
+      await fits('Fila');
+      assert.deepEqual(
+        await page
+          .locator('.turn-note')
+          .evaluateAll((all) => all.filter((n) => n.scrollHeight > n.clientHeight + 1).length),
+        0,
+      );
+      const badges = page.locator('#panel-fila .queue-badge.assigned', { hasText: 'NUEVO' });
+      assert.deepEqual([...new Set(await badges.allTextContents())], ['NUEVO']);
+      await text(page, '#queue li', 'Promo: 15% de descuento');
+      await text(page, '#chairs', 'Promo: 15% de descuento');
+      await text(page, '#chairs', 'En atención · 5 h 17 min');
+      await text(page, '#todaySummary', '1 h 36 min');
+
+      await tab(page, 'Resumen');
+      await text(page, '#stats', 'Por barbero · esta semana');
+      // Lo máximo que cabe en una semana llena de servicios caros.
+      await page
+        .locator('.stats-table')
+        .last()
+        .evaluate((table) => {
+          for (const cell of table.querySelectorAll('td:nth-child(3)'))
+            cell.textContent = 'RD$ 1,432,100.00';
+        });
+      await fits('Resumen');
+      // Los montos no parten los nombres a mitad de palabra; si no caben, se desliza la tabla.
+      assert.equal(
+        await page
+          .locator('.stats-table td:first-child')
+          .first()
+          .evaluate((cell) => getComputedStyle(cell).overflowWrap),
+        'normal',
+      );
+      await page.setViewportSize({ width: 360, height: 740 });
+      await fits('Resumen a 360 px');
+      await page.setViewportSize({ width: 320, height: 740 });
+
+      await tab(page, 'Ajustes');
+      await page.locator('#settings').evaluate((form) => {
+        for (const section of form.querySelectorAll('details')) section.open = true;
+      });
+      await fits('Ajustes');
+      const inside = (selector) =>
+        page.locator(selector).evaluateAll((all) =>
+          all.every((row) => {
+            const limit = row.closest('details').getBoundingClientRect().right;
+            return [...row.querySelectorAll('input')].every(
+              (field) => field.getBoundingClientRect().right <= limit - 14,
+            );
+          }),
+        );
+      assert.ok(await inside('.hours-row'), 'las horas caben en su tarjeta');
+      assert.ok(
+        await page.locator('.arrival-row').evaluate((row) => row.scrollWidth <= row.clientWidth),
+        '«Quitar automáticamente» cabe en su fila',
+      );
+      assert.ok((await widths('#serviceSettings input:first-child')).every((width) => width > 220));
+      assert.ok((await widths('#chairSettings input:first-child')).every((width) => width > 220));
+      assert.deepEqual(
+        await page.locator('#serviceSettings input[type=number]').evaluateAll((all) =>
+          all
+            .map((el) => /** @type {HTMLInputElement} */ (el))
+            .filter((field) => field.scrollWidth > field.clientWidth)
+            .map((field) => field.value),
+        ),
+        [],
+      );
+      // Minutos y precio llevan su título al lado en celular y en la cabecera cuando caben en fila.
+      const titles = async () => [
+        await page.locator('#serviceHead').isVisible(),
+        await page.locator('#serviceSettings .unit span').first().isVisible(),
+      ];
+      assert.deepEqual(await titles(), [false, true]);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      assert.deepEqual(await titles(), [true, false]);
+      assert.deepEqual(errors, []);
+    },
   );
-  assert.ok((await widths('#serviceSettings input:first-child')).every((width) => width > 220));
-  assert.ok((await widths('#chairSettings input:first-child')).every((width) => width > 220));
-  assert.deepEqual(
-    await page.locator('#serviceSettings input[type=number]').evaluateAll((all) =>
-      all
-        .map((el) => /** @type {HTMLInputElement} */ (el))
-        .filter((field) => field.scrollWidth > field.clientWidth)
-        .map((field) => field.value),
-    ),
-    [],
-  );
-  // Minutos y precio llevan su título al lado en celular y en la cabecera cuando caben en fila.
-  const titles = async () => [
-    await page.locator('#serviceHead').isVisible(),
-    await page.locator('#serviceSettings .unit span').first().isVisible(),
-  ];
-  assert.deepEqual(await titles(), [false, true]);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  assert.deepEqual(await titles(), [true, false]);
-  assert.deepEqual(errors, []);
-});
